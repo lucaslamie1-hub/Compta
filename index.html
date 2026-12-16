@@ -165,7 +165,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 6';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 7';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -321,6 +321,11 @@ function sheetClient(k){const p=persons().find(x=>x.k===k);if(!p)return;const ot
    <button class="btn s" data-act="clmerge" data-k="${esc(k)}">Fusionner : même personne</button>`:''}
    ${p.tx.some(t=>t.p)?`<button class="btn s" data-act="clsplit" data-k="${esc(k)}">Séparer les paiements fusionnés</button>`:''}
    <button class="btn s" data-act="close">Fermer</button>`)}
+function forecastHtml(){const og=openGroups();if(!og.length)return `<div class="card"><h2>Prévisionnel</h2><div class="empty">Aucun paiement en attente</div></div>`;
+  const m={};og.forEach(x=>{const k=x.due?x.due.slice(0,7):'';(m[k]=m[k]||{sum:0,n:[]}).sum+=x.rem;m[k].n.push(x.name+' '+eur(x.rem))});
+  const nowK=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0');
+  const keys=Object.keys(m).sort((a,b)=>a===''?1:b===''?-1:a<b?-1:1),tot=og.reduce((a,x)=>a+x.rem,0);
+  return `<div class="card"><h2>Prévisionnel<span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--ink)">${eur(tot)} en attente</span></h2><div class="mgrid" style="margin-top:0">${keys.map(k=>`<div class="mcard" style="background:var(--bg)"><span>${k?MONTHS[+k.slice(5)-1]+' '+k.slice(0,4):'Sans date'}${k&&k<nowK?' · en retard':''}</span><b>${eur(m[k].sum)}</b><span style="font-size:12px;color:var(--ink2)">${m[k].n.map(esc).join(' · ')}</span></div>`).join('')}</div></div>`}
 function renderGlobal(){
   const n=V.gr||6,bt={};S.tx.forEach(t=>{const k=t.date.slice(0,7);bt[k]=(bt[k]||0)+t.amount});
   const nw=new Date(),ks=[];for(let i=n;i>=0;i--){const d=new Date(nw.getFullYear(),nw.getMonth()-i,1);ks.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
@@ -337,6 +342,7 @@ function renderGlobal(){
   <div class="card hero"><div class="lbl">Revenus · ${n} derniers mois</div><div class="big">${eur(tot)}</div>
    ${dl===null?'':`<span class="pill ${dl>=0?'up':'down'}">${dl>=0?'▲':'▼'} ${Math.abs(dl)} % <small>vs les ${n} mois d'avant</small></span>`}</div>
   <div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat"><span>Moyenne / mois</span><b>${eurK(tot/n)}</b></div><div class="stat"><span>Meilleur mois</span><b>${eurK(bt[best]||0)}</b><i>${MONTHS[+best.slice(5)-1]}</i></div></div>
+  ${forecastHtml()}
   <div class="card"><h2>Mois par mois</h2><div class="gbars">${bars}</div></div>
   <div class="mgrid">${cards}</div>
   <p class="hint" style="margin:14px 4px 90px">Les ▲▼ comparent chaque mois au mois précédent.${CUR!=='EUR'?` Montants convertis en ${CUR} (1 € = ${(RATE()).toFixed(4).replace('.',',')} ${CUR}${FX.d?', taux du '+FX.d:''}).`:''}</p>
