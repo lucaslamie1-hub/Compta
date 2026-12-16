@@ -139,6 +139,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 #tabs button{font-size:13px;padding:6px 0}
 .al{margin:16px 6px 4px;font-size:13px;font-weight:700;color:var(--ink2)}
 .csearch{width:100%;box-sizing:border-box;border:0;border-radius:12px;padding:12px 14px;background:var(--card);color:var(--ink);font:16px inherit;outline:0;margin-top:12px}
+.red{color:var(--bad)!important}
 .ptag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--fill);font-size:12px;color:var(--ink2)}
 </style>
 </head>
@@ -165,7 +166,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 7';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 8';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -297,10 +298,10 @@ function clList(){const q=norm(V.q||'');let ps=persons().sort((a,b)=>a.label.loc
   let out='',L='';ps.forEach(p=>{const l=(p.label[0]||'#').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(l!==L){L=l;out+=`<div class="al">${esc(l)}</div>`}
     const by=Object.entries(p.by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+eur(v)).join(' · ');
     out+=`<button class="row" data-act="cl" data-k="${esc(p.k)}"><span class="av" style="background:var(--cx);color:#fff">${esc((p.label[0]||'?').toUpperCase())}</span>
-      <span style="min-width:0"><div class="n">${esc(p.label)}${p.pct?`<span class="ptag">${p.pct} % payout</span>`:''}</div><div class="s">${esc(by)}${p.rem?` · <b style="color:var(--ink)">reste ${eur(p.rem)}${p.due?' le '+fdate({date:p.due}):''}</b>`:''}</div></span><span class="v">${eur(p.total)}</span></button>`});return out}
+      <span style="min-width:0"><div class="n">${esc(p.label)}${p.pct?`<span class="ptag">${p.pct} % payout</span>`:''}</div><div class="s">${esc(by)}${p.rem?` · <b class="red">reste ${eur(p.rem)}${p.due?' le '+fdate({date:p.due}):''}</b>`:''}</div></span><span class="v">${eur(p.total)}</span></button>`});return out}
 function renderClients(){const ps=persons(),rem=ps.reduce((a,p)=>a+p.rem,0),nopen=ps.filter(p=>p.rem>0).length;
   document.getElementById('app').innerHTML=head()+`
-  <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Clients</span><b>${ps.length}</b></div><div class="stat"><span>Encaissé</span><b>${eurK(sum(S.tx.filter(t=>!t.agg)))}</b></div><div class="stat"><span>Reste à payer</span><b>${eurK(rem)}</b><i>${nopen} client${nopen>1?'s':''}</i></div></div>
+  <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Clients</span><b>${ps.length}</b></div><div class="stat"><span>Encaissé</span><b>${eurK(sum(S.tx.filter(t=>!t.agg)))}</b></div><div class="stat"><span>Reste à payer</span><b class="red">${eurK(rem)}</b><i>${nopen} client${nopen>1?'s':''}</i></div></div>
   <input class="csearch" id="c-q" placeholder="Rechercher un client" value="${esc(V.q||'')}" autocomplete="off" autocapitalize="off">
   <div class="seg" style="margin-top:10px;grid-template-columns:1fr 1fr"><button class="${V.cf!=='open'?'on':''}" data-act="cf" data-f="all">Tous (A–Z)</button><button class="${V.cf==='open'?'on':''}" data-act="cf" data-f="open">Reste à payer</button></div>
   <div class="card" style="padding:4px 14px 10px" id="cl-list">${clList()}</div>
@@ -308,11 +309,11 @@ function renderClients(){const ps=persons(),rem=ps.reduce((a,p)=>a+p.rem,0),nope
   <div class="dock"><button class="fab" data-act="add">${ICON.plus}Ajouter une vente</button></div>`}
 function sheetClient(k){const p=persons().find(x=>x.k===k);if(!p)return;const others=persons().filter(x=>x.k!==k).sort((a,b)=>a.label.localeCompare(b.label,'fr',{sensitivity:'base'}));
   layer(`<div class="grab"></div><h3>${esc(p.label)}</h3>
-   <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>Total payé</span><b>${eur(p.total)}</b></div><div class="stat"><span>Reste à payer</span><b>${p.rem?eur(p.rem):'—'}</b>${p.due?`<i>le ${fdate({date:p.due})}</i>`:''}</div></div>
+   <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>Total payé</span><b>${eur(p.total)}</b></div><div class="stat"><span>Reste à payer</span><b class="${p.rem?'red':''}">${p.rem?eur(p.rem):'—'}</b>${p.due?`<i>le ${fdate({date:p.due})}</i>`:''}</div></div>
    ${(()=>{const gs={};p.tx.filter(t=>t.source==='Mentorat').forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});
      return Object.entries(gs).map(([g,l])=>{const i=grpInfo(l);return `<div class="card" style="padding:14px;margin-top:12px"><div style="display:flex;justify-content:space-between;font-weight:600"><span>Mentorat · ${fdate(l[0])}</span><span>payé ${eur(i.paid)}</span></div>
        <div class="grp" style="margin-top:10px"><div class="fld"><label>Total à payer</label><input data-gt="${esc(g)}" inputmode="decimal" placeholder="Ex. 5000" value="${i.tot||''}"></div><div class="fld"><label>Reste le</label><input data-gd="${esc(g)}" type="date" value="${i.due||''}"></div></div>
-       <p class="hint" style="margin:8px 2px">${i.tot?(i.rem?'Reste à payer : '+eur(i.rem):'Paiement complet.'):'Pas de total renseigné : ajoute-le pour suivre le reste.'}</p>
+       <p class="hint" style="margin:8px 2px">${i.tot?(i.rem?'<b class="red">Reste à payer : '+eur(i.rem)+'</b>':'Paiement complet.'):'Pas de total renseigné : ajoute-le pour suivre le reste.'}</p>
        <div style="display:flex;gap:8px"><button class="btn s" style="margin:0" data-act="grpsave" data-g="${esc(g)}">Enregistrer</button><button class="btn p" style="margin:0" data-act="gpay" data-g="${esc(g)}">+ Paiement</button></div></div>`}).join('')})()}
    <div class="grp" style="margin-top:12px">${p.tx.slice().reverse().map(t=>`<button class="row" data-act="edit" data-id="${t.id}" style="padding:10px 14px"><span style="min-width:0"><div class="n">${esc(t.source)}${t.total&&t.total>t.amount?` · prix ${eur(t.total)}`:''}</div><div class="s">${fdate(t)}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join('')}</div>
    <div class="grp" style="margin-top:12px"><div class="fld"><label style="width:auto">% de payout reversé</label><input id="c-pct" inputmode="decimal" placeholder="Ex. 10" value="${p.pct||''}"></div></div>
@@ -325,7 +326,7 @@ function forecastHtml(){const og=openGroups();if(!og.length)return `<div class="
   const m={};og.forEach(x=>{const k=x.due?x.due.slice(0,7):'';(m[k]=m[k]||{sum:0,n:[]}).sum+=x.rem;m[k].n.push(x.name+' '+eur(x.rem))});
   const nowK=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0');
   const keys=Object.keys(m).sort((a,b)=>a===''?1:b===''?-1:a<b?-1:1),tot=og.reduce((a,x)=>a+x.rem,0);
-  return `<div class="card"><h2>Prévisionnel<span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--ink)">${eur(tot)} en attente</span></h2><div class="mgrid" style="margin-top:0">${keys.map(k=>`<div class="mcard" style="background:var(--bg)"><span>${k?MONTHS[+k.slice(5)-1]+' '+k.slice(0,4):'Sans date'}${k&&k<nowK?' · en retard':''}</span><b>${eur(m[k].sum)}</b><span style="font-size:12px;color:var(--ink2)">${m[k].n.map(esc).join(' · ')}</span></div>`).join('')}</div></div>`}
+  return `<div class="card"><h2>Prévisionnel<span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--ink)">${eur(tot)} en attente</span></h2><div class="mgrid" style="margin-top:0">${keys.map(k=>`<div class="mcard" style="background:var(--bg)"><span>${k?MONTHS[+k.slice(5)-1]+' '+k.slice(0,4):'Sans date'}${k&&k<nowK?' · en retard':''}</span><b class="red">${eur(m[k].sum)}</b><span style="font-size:12px;color:var(--ink2)">${m[k].n.map(esc).join(' · ')}</span></div>`).join('')}</div></div>`}
 function renderGlobal(){
   const n=V.gr||6,bt={};S.tx.forEach(t=>{const k=t.date.slice(0,7);bt[k]=(bt[k]||0)+t.amount});
   const nw=new Date(),ks=[];for(let i=n;i>=0;i--){const d=new Date(nw.getFullYear(),nw.getMonth()-i,1);ks.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
@@ -400,6 +401,7 @@ function render(){
   </div>
   ${(()=>{const o=['Mentorat','Crypto','IM','Autre','Affiliation'].map(k=>{const l=sales.filter(t=>t.source===k);return {k,n:new Set(l.map(t=>t.g||t.id)).size,v:sum(l)}}).filter(x=>x.n);
     return o.length?`<div class="card"><h2>Par activité</h2>${o.map(x=>`<div class="rank" style="grid-template-columns:1fr auto;padding:6px 0"><div class="nm"><span>${x.k}</span><span style="color:var(--ink2);font-weight:400">${x.n} ${x.k==='Affiliation'?'paiement':'personne'}${x.n>1?'s':''}</span></div><b>${eur(x.v)}</b></div>`).join('')}</div>`:''})()}
+  ${V.mode==='month'?forecastHtml():''}
   ${V.mode==='year'||V.mode==='all'?(()=>{const ds=S.tx.map(t=>t.date.slice(0,7)).sort();if(!ds.length)return '';const fy=+ds[0].slice(0,4),fm=+ds[0].slice(5)-1,ny=now.getFullYear(),nm=now.getMonth();
     let a,b;if(V.mode==='year'){a=V.y===fy?fm:0;b=V.y===ny?nm:11}else{a=fy*12+fm;b=ny*12+nm}
     const n=V.mode==='year'?Math.max(1,b-a+1):Math.max(1,b-a+1);
@@ -471,7 +473,7 @@ function linkGroup(g){const l=S.tx.filter(x=>(x.g||x.id)===g);if(!l.length)retur
   const pb=document.getElementById('pay-box');if(pb)pb.style.display=x.source==='Mentorat'?'':'none';
   document.getElementById('link-box').innerHTML='<p class="hint" style="margin:8px 4px">Ce paiement s\'ajoute à celui de '+esc(x.name)+' (déjà payé : '+eur(x.paid)+').</p>';updRest()}
 function updRest(){const h=document.getElementById('rest-hint');if(!h)return;const tot=parseAmt(document.getElementById('f-tot').value),amt=parseAmt(document.getElementById('f-amt').value)||0,prior=+document.getElementById('f-prior').value||0;
-  if(!tot){h.textContent='Indique le total à payer pour voir ce qu\'il reste.';return}const r=tot-amt-prior;h.textContent=r>0?'Reste à payer après ce paiement : '+eur(r):'Paiement complet.'}
+  if(!tot){h.textContent='Indique le total à payer pour voir ce qu\'il reste.';return}const r=tot-amt-prior;h.textContent=r>0?'Reste à payer après ce paiement : '+eur(r):'Paiement complet.';h.style.color=r>0?'var(--bad)':''}
 function refreshLink(){const b=document.getElementById('link-box');if(!b)return;const q=norm(document.getElementById('f-cl').value),id=document.getElementById('save-btn')?.dataset.id;if(!q||id){b.innerHTML='';return}
   const m=openGroups().filter(x=>norm(x.name).includes(q)||q.includes(norm(x.name)));
   b.innerHTML=m.slice(0,3).map(x=>`<button class="btn s" style="margin-top:8px" data-act="link" data-g="${esc(x.g)}">↳ Suite du paiement de ${esc(x.name)} · reste ${eur(x.rem)}</button>`).join('')}
