@@ -212,7 +212,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 20';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 21';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -525,6 +525,16 @@ function render(){
   <div class="card"><h2>${chartTitle}</h2>
     <div class="chart" id="chart"><div class="grid"><span style="top:0"><em>${eurK(nice)}</em></span><span style="top:50%"><em>${eurK(nice/2)}</em></span><span style="top:100%"></span></div>
     <div class="bars">${bars}</div><div class="tip" id="tip"></div></div></div>
+  ${V.mode==='all'&&keys.length>1?(()=>{let c=0;const pts=keys.map(k=>(c+=bt[k]||0)),mx=Math.ceil(c/50000)*50000||1,W=340,H=140,x=i=>i/(keys.length-1)*W,y=v=>H-v/mx*H;
+    const line=pts.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ');
+    const lb=keys.map((k,i)=>{const mi=+k.slice(5)-1;return mi%6===0?`<span style="position:absolute;left:${x(i)/W*100}%;transform:translateX(-50%)">${MS[mi].replace('.','')} ${k.slice(2,4)}</span>`:''}).join('');
+    return `<div class="card"><h2>Cumul depuis le début<span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--ink)">${eur(c)}</span></h2>
+    <div style="position:relative"><svg viewBox="0 -6 ${W} ${H+12}" style="width:100%;height:170px;display:block;overflow:visible" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+      ${[0,.5,1].map(f=>`<line x1="0" x2="${W}" y1="${H-f*H}" y2="${H-f*H}" stroke="var(--sep)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')}
+      <path d="${line} L${W} ${H} L0 ${H} Z" fill="url(#cg)"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+      ${[1,.5].map(f=>`<div style="position:absolute;right:0;top:${((H-f*H+6)/(H+12)*170-16).toFixed(0)}px;font-size:11px;color:var(--ink3)">${eurK(mx*f)}</div>`).join('')}</div>
+    <div style="position:relative;height:18px;margin-top:6px;font-size:11px;color:var(--ink2)">${lb}</div>
+    <p class="hint" style="margin:8px 0 0">Chaque point = tout ce que tu as gagné jusqu'à ce mois-là. La courbe ne fait que monter : plus elle est raide, plus le mois a rapporté.</p></div>`})():''}
   ${V.mode==='all'?(()=>{const bm=Object.entries(bt).filter(([,v])=>v>0).sort((x,y)=>y[1]-x[1]);if(!bm.length)return '';const sh=V.allMonths?bm.slice(0,24):bm.slice(0,5),mx=bm[0][1];
     return `<div class="card"><h2>Meilleurs mois ${bm.length>5?`<button data-act="allmo">${V.allMonths?'Réduire':'Tout voir'}</button>`:''}</h2>${sh.map(([k,v],i)=>`<div class="rank"><span class="k">${i+1}</span><div class="m"><div class="nm"><span>${MONTHS[+k.slice(5)-1][0].toUpperCase()+MONTHS[+k.slice(5)-1].slice(1)} ${k.slice(0,4)}</span><span>${eur(v)}</span></div><div class="bar"><i style="width:${v/mx*100}%"></i></div></div><span class="c"></span></div>`).join('')}</div>`})():''}
   <div class="card"><h2>Sources de revenus</h2>
