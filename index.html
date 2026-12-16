@@ -175,7 +175,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 11';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 12';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -325,6 +325,7 @@ function sheetClient(k){const AC=acSet();const p=persons().find(x=>x.k===k);if(!
      return Object.entries(gs).map(([g,l])=>{const i=grpInfo(l);return `<div class="card" style="padding:14px;margin-top:12px"><div style="display:flex;justify-content:space-between;font-weight:600"><span>Mentorat · ${fdate(l[0])}</span><span>payé ${eur(i.paid)}</span></div>
        <div class="grp" style="margin-top:10px"><div class="fld"><label>Total à payer</label><input data-gt="${esc(g)}" inputmode="decimal" placeholder="Ex. 5000" value="${i.tot||''}"></div><div class="fld"><label>Reste le</label><input data-gd="${esc(g)}" type="date" value="${i.due||''}"></div></div>
        <p class="hint" style="margin:8px 2px">${i.tot?(i.rem?'<b class="red">Reste à payer : '+eur(i.rem)+'</b>':'Paiement complet.'):'Pas de total renseigné : ajoute-le pour suivre le reste.'}</p>
+       ${i.rem?`<button class="btn p" style="margin:0 0 8px" data-act="paidrest" data-g="${esc(g)}" data-k="${esc(k)}">✓ Reste payé · ${eur(i.rem)}</button>`:''}
        <div style="display:flex;gap:8px"><button class="btn s" style="margin:0" data-act="grpsave" data-g="${esc(g)}">Enregistrer</button><button class="btn p" style="margin:0" data-act="gpay" data-g="${esc(g)}">+ Paiement</button></div></div>`}).join('')})()}
    <div class="grp" style="margin-top:12px">${p.tx.slice().reverse().map(t=>`<button class="row" data-act="edit" data-id="${t.id}" style="padding:10px 14px"><span style="min-width:0"><div class="n">${esc(t.source)}${AC.has(t.id)?' · Acompte':''}${t.total&&t.total>t.amount?` · prix ${eur(t.total)}`:''}</div><div class="s">${fdate(t)}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join('')}</div>
    <div class="grp" style="margin-top:12px"><div class="fld"><label style="width:auto">% de payout reversé</label><input id="c-pct" inputmode="decimal" placeholder="Ex. 10" value="${p.pct||''}"></div></div>
@@ -580,6 +581,9 @@ document.addEventListener('click',e=>{
   if(a==='paym'){const m=el.dataset.m;document.getElementById('f-pm').value=m;document.querySelectorAll('#pay-seg button').forEach(b=>b.classList.toggle('on',b===el));document.getElementById('multi-box').style.display=m==='multi'?'':'none';document.getElementById('amt-lbl').textContent=m==='multi'?"Payé aujourd'hui":'Montant';updRest();return}
   if(a==='nfois'){const tot=parseAmt(document.getElementById('f-tot').value);if(!tot){document.getElementById('f-tot').focus();return}document.getElementById('f-amt').value=Math.round(tot/(+el.dataset.n));updRest();return}
   if(a==='link'){linkGroup(el.dataset.g);return}
+  if(a==='paidrest'){const g=el.dataset.g,l=S.tx.filter(x=>(x.g||x.id)===g);if(!l.length)return;const i=grpInfo(l);if(!i.rem)return;const last=l.slice().sort((a,b)=>a.date<b.date?-1:1).pop();
+    S.tx.push({id:uid(),date:todayStr(),client:last.client,source:last.source,amount:i.rem,note:'',agg:0,g,nd:0,total:i.tot,due:'',ac:0});
+    S.tx.forEach(x=>{if((x.g||x.id)===g&&x.due)x.due=''});save();sheetClient(el.dataset.k);render();return}
   if(a==='gpay'){sheetAdd();linkGroup(el.dataset.g);return}
   if(a==='grpsave'){const g=el.dataset.g,tot=parseAmt(document.querySelector('[data-gt="'+g+'"]').value)||0,due=document.querySelector('[data-gd="'+g+'"]').value||'';
     S.tx.forEach(x=>{if((x.g||x.id)===g){x.total=tot;x.due=tot?due:''}});save();closeLayer();render();return}
