@@ -336,7 +336,7 @@ function render(){
     return (g?`<div class="card"><h2>Objectif ${eurK(g)}<span style="text-transform:none;letter-spacing:0;font-weight:600;color:${tot>=g?'var(--good)':'var(--ink2)'}">${Math.min(999,Math.round(tot/g*100))} %</span></h2>
     <div class="rank" style="grid-template-columns:1fr;padding:0"><div class="bar" style="margin:0;height:10px;border-radius:5px"><i style="width:${Math.min(100,tot/g*100)}%;border-radius:5px;background:${tot>=g?'var(--c1)':'var(--accent)'}"></i></div></div>
     <div class="hint" style="margin:10px 0 0">${eur(tot)} sur ${eur(g)}${tot>=g?' · objectif atteint':` · reste ${eur(g-tot)}`}</div></div>`:'')+
-    `<div class="stats" style="grid-template-columns:repeat(4,1fr);gap:8px">${q.map((v,i)=>`<div class="stat" style="padding:12px 10px"><span>T${i+1}</span><b style="font-size:15px">${eurK(v)}</b></div>`).join('')}</div>`})():''}
+    `<div class="stats" style="grid-template-columns:repeat(4,1fr);gap:8px">${q.map((v,i)=>`<div class="stat" style="padding:12px 10px"><span>Q${i+1}</span><b style="font-size:15px">${eurK(v)}</b></div>`).join('')}</div>`})():''}
   <div class="card"><h2>${chartTitle}</h2>
     <div class="chart" id="chart"><div class="grid"><span style="top:0"><em>${eurK(nice)}</em></span><span style="top:50%"><em>${eurK(nice/2)}</em></span><span style="top:100%"></span></div>
     <div class="bars">${bars}</div><div class="tip" id="tip"></div></div></div>
