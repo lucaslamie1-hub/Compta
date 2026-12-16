@@ -145,7 +145,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 /* iOS 26 : verre, grands titres, listes groupées */
 :root{--bad:#E5352B;--glass:rgba(250,250,252,.72);--glassline:inset 0 0 0 .5px rgba(255,255,255,.9),0 0 0 .5px rgba(0,0,0,.06)}
 @media (prefers-color-scheme:dark){:root{--glass:rgba(44,44,46,.72);--glassline:inset 0 0 0 .5px rgba(255,255,255,.14),0 0 0 .5px rgba(0,0,0,.4);--bad:#FF6961}}
-#app{padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 130px)}
+#app{padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 120px)}
 .top{margin:0 4px 4px}.top h1{display:none}
 .cur{display:flex;height:34px;border-radius:17px;background:var(--fill);padding:2px}
 .cur button{padding:0 12px;border-radius:15px;font-size:14px;font-weight:600;color:var(--ink2)}
@@ -167,12 +167,12 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .mcard{border-radius:20px}
 .csearch{border-radius:20px;background:var(--fill)}.av{display:none}.row{grid-template-columns:1fr auto;padding:12px 0}
 .sheet{border-radius:28px 28px 0 0}.ov{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.dock{left:0;right:0;margin:0 auto;max-width:720px;padding:0 14px calc(env(safe-area-inset-bottom) + 14px);gap:10px;align-items:center;background:none;justify-content:flex-start}
-.tabs{pointer-events:auto;flex:1;display:flex;height:62px;padding:4px;border-radius:34px;background:var(--glass);backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);box-shadow:var(--glassline),0 8px 30px rgba(0,0,0,.14)}
+.dock{left:0;right:0;margin:0 auto;max-width:720px;padding:22px 14px max(8px,calc(env(safe-area-inset-bottom) - 24px));gap:10px;align-items:center;background:linear-gradient(to top,var(--bg) 0,var(--bg) calc(env(safe-area-inset-bottom) + 6px),transparent 100%);justify-content:flex-start}
+.tabs{pointer-events:auto;flex:1;display:flex;height:58px;padding:4px;border-radius:34px;background:var(--glass);backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);box-shadow:var(--glassline),0 8px 30px rgba(0,0,0,.14)}
 .tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:26px;color:var(--ink2);font-size:10px;font-weight:600;min-width:0}
 .tabs button.on{background:var(--fill);color:var(--accent)}
 .tabs svg{width:24px;height:24px}
-.fab{width:62px;height:62px;padding:0;justify-content:center;flex:none;box-shadow:0 8px 24px rgba(0,122,255,.38)}.fab svg{width:26px;height:26px}
+.fab{width:58px;height:58px;padding:0;justify-content:center;flex:none;box-shadow:0 8px 24px rgba(0,122,255,.38)}.fab svg{width:26px;height:26px}
 </style>
 </head>
 <body>
@@ -207,7 +207,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 16';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 17';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
