@@ -217,7 +217,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 33';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 34';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -623,8 +623,14 @@ function updRest(){const h=document.getElementById('rest-hint');if(!h)return;con
 function refreshLink(){const b=document.getElementById('link-box');if(!b)return;const q=norm(document.getElementById('f-cl').value),id=document.getElementById('save-btn')?.dataset.id;if(!q||id){b.innerHTML='';return}
   const m=openGroups().filter(x=>norm(x.name).includes(q)||q.includes(norm(x.name)));
   b.innerHTML=m.slice(0,3).map(x=>`<button class="btn s" style="margin-top:8px" data-act="link" data-g="${esc(x.g)}">↳ Suite du paiement de ${esc(x.name)} · reste ${eur(x.rem)}</button>`).join('')}
+const THEME=()=>{try{return localStorage.getItem('compta.theme')||'auto'}catch(e){return 'auto'}};
+function applyTheme(){const t=THEME();
+  try{for(const sh of document.styleSheets)for(const r of sh.cssRules){if(r.type===CSSRule.MEDIA_RULE&&/prefers-color-scheme:\s*dark/.test(r.media.mediaText||r.conditionText||'')||r.__o){if(!r.__o)r.__o=r.media.mediaText;r.media.mediaText=t==='auto'?r.__o:t==='dark'?'all':'not all'}}}catch(e){}
+  document.documentElement.style.colorScheme=t==='auto'?'light dark':t;
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>{const d=/dark/.test(m.getAttribute('media')||m.dataset.m||'');m.dataset.m=m.dataset.m||m.getAttribute('media')||'';if(t==='auto')m.setAttribute('media',m.dataset.m);else m.setAttribute('media',(t==='dark')===d?'all':'not all')})}
 function sheetSettings(){
   layer(`<div class="grab"></div><h3>Réglages</h3>
+   <div class="seg" style="margin-bottom:12px">${[['auto','Auto'],['light','Clair'],['dark','Sombre']].map(([k,l])=>`<button class="${THEME()===k?'on':''}" data-act="theme" data-t="${k}">${l}</button>`).join('')}</div>
    <div class="grp"><div class="fld"><label style="width:auto;color:var(--ink)">${S.tx.length} ventes enregistrées</label></div></div>
    ${!(window.claude&&window.claude.use)?`<button class="btn s" data-act="lockon">${LOCK?'Désactiver le verrouillage Face ID':'Verrouiller avec Face ID'}</button><p class="hint" id="lk-st">${LOCK?'Verrouillage actif : Face ID (ou le code de l\'appareil) est demandé à l\'ouverture et après 30 secondes en arrière-plan.':'Demande Face ID, Touch ID ou le code de l\'appareil à chaque ouverture.'}</p>`:''}
    ${window.claude&&window.claude.use?'':`<h4 style="margin:18px 4px 6px;font-size:13px;color:var(--ink2);text-transform:uppercase;letter-spacing:.02em">Synchronisation entre appareils</h4>
@@ -718,6 +724,7 @@ document.addEventListener('click',e=>{
   if(a==='xyear')return sheetExport(el.dataset.y);
   if(a==='xcopy'){const st=document.getElementById('x-st');try{navigator.clipboard.writeText(exportText(V.xy,el.dataset.kind)).then(()=>{st.textContent='Copié ✓ : colle-le dans Excel, Sheets ou un message.'}).catch(()=>{st.textContent='Copie refusée par ce navigateur.'})}catch(e){st.textContent='Copie impossible.'}return}
   if(a==='xdl'){const st=document.getElementById('x-st');try{const b=new Blob(['\ufeff'+exportText(V.xy,'detail')],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='compta-'+V.xy+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);st.textContent='Téléchargement lancé (si rien ne se passe, utilise « Copier »).'}catch(e){st.textContent='Téléchargement impossible : utilise « Copier ».'}return}
+  if(a==='theme'){try{localStorage.setItem('compta.theme',el.dataset.t)}catch(e){}applyTheme();return sheetSettings()}
   if(a==='goal')return sheetGoal();
   if(a==='goalm')return sheetGoalM();
   if(a==='goalmsave'){const amt=parseAmt(document.getElementById('gm-amt').value)||0,m={};document.querySelectorAll('[data-gm]').forEach(i=>{const v=parseAmt(i.value);if(v>0)m[i.dataset.gm]=v});setCl('goalm:'+V.y,{amt:amt>0?amt:0,m});closeLayer();render();return}
@@ -807,7 +814,7 @@ document.addEventListener('pointerover',e=>{const c=e.target.closest('.col');con
   let x=r.left-ch.left+r.width/2;x=Math.max(46,Math.min(ch.width-46,x));
   const h=c.querySelector('.b').getBoundingClientRect().height;
   tip.style.left=x+'px';tip.style.top=Math.max(40,(r.bottom-ch.top)-22-h-6)+'px';tip.style.opacity=1});
-render();initSync();refreshFX();ghSync(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFX()});
+applyTheme();render();initSync();refreshFX();ghSync(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFX()});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!document.getElementById('layer').innerHTML)location.reload();had=true})}
 </script>
 </body>
