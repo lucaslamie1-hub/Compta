@@ -217,7 +217,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 32';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 33';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -340,7 +340,7 @@ function setCl(k,o){S.cl=S.cl||{};S.cl[k]=Object.assign({},S.cl[k]||{},o,{u:Date
 function inP(t,p=V){const [y,m]=ym(t);return p.mode==='all'||(y===p.y&&(p.mode==='year'||m===p.m))}
 function prevP(){return V.mode==='month'?(V.m?{mode:'month',y:V.y,m:V.m-1}:{mode:'month',y:V.y-1,m:11}):V.mode==='year'?{mode:'year',y:V.y-1}:null}
 function srcColors(){const tot={};S.tx.forEach(t=>tot[t.source]=(tot[t.source]||0)+t.amount);
-  const FIX={Mentorat:'var(--c0)',Affiliation:'var(--c1)',Crypto:'var(--c2)',IM:'var(--c3)',Bonus:'var(--c5)',Autre:'var(--cx)'};
+  const FIX={Mentorat:'var(--c0)',Affiliation:'var(--c3)',Crypto:'var(--c2)',IM:'var(--c1)',Bonus:'var(--c5)',Autre:'var(--cx)'};
   const map={};let i=6;Object.keys(tot).forEach(k=>{map[k]=FIX[k]||(i<7?`var(--c${i++})`:'var(--cx)')});return map;
   /* ancien calcul par rang, plus utilisé */Object.entries(tot).sort((a,b)=>b[1]-a[1]).forEach(([k])=>{if(k==='Non détaillé'){map[k]='var(--cx)';return}map[k]=i<7?`var(--c${i})`:'var(--cx)';i++});return map}
 function groupBy(list,keyFn,labelFn){const g={};list.forEach(t=>{const k=keyFn(t);(g[k]=g[k]||{k,label:labelFn?labelFn(t):k,total:0,n:0,date:t.date});if(t.date<g[k].date){g[k].date=t.date;if(labelFn)g[k].label=labelFn(t)}g[k].total+=t.amount;g[k].n++});
