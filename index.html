@@ -214,7 +214,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 26';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 27';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -418,7 +418,7 @@ function goalmHtml(){const y=V.y,c=S.cl&&S.cl['goalm:'+y],gs=[...Array(12)].map(
   const vals=[...Array(12)].map((_,i)=>sum(S.tx.filter(t=>t.date.startsWith(`${y}-${pad(i+1)}`)))),last=y<now.getFullYear()?11:y>now.getFullYear()?-1:now.getMonth();
   const hit=vals.filter((v,i)=>i<=last&&gs[i]&&v>=gs[i]).length,tot=gs.filter((g,i)=>i<=last&&g).length;
   return `<div class="card"><h2>Objectifs mensuels<span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--ink)">${hit} / ${tot} atteints</span><button data-act="goalm">Modifier</button></h2>${vals.map((v,i)=>{const g=gs[i],ok=g&&v>=g,fut=i>last,p=g?Math.min(100,v/g*100):0;
-    return `<div class="rank" style="grid-template-columns:34px 1fr auto;padding:7px 0;opacity:${fut?.45:1}"><span class="k" style="font-weight:600;text-transform:capitalize">${MS[i].replace('.','')}</span><div class="m"><div class="bar" style="margin:0;height:8px"><i style="width:${p}%;background:${ok?'var(--c1)':'var(--accent)'}"></i></div></div><span style="font-size:13px;font-weight:600;white-space:nowrap;min-width:118px;text-align:right;color:${ok?'var(--good)':'var(--ink2)'}">${fut&&!v?eurK(g):eurK(v)+(g?' / '+eurK(g):'')}${ok?' ✓':''}</span></div>`}).join('')}</div>`}
+    return `<div class="rank" style="grid-template-columns:34px 1fr auto;padding:7px 0;opacity:${fut?.45:1}"><span class="k" style="font-weight:600;text-transform:capitalize">${MS[i].replace('.','')}</span><div class="m"><div class="bar" style="margin:0;height:8px"><i style="width:${p}%;background:${ok?'var(--c1)':'var(--accent)'}"></i></div></div><span style="font-size:13px;font-weight:600;white-space:nowrap;min-width:118px;text-align:right;color:${ok?'var(--good)':'var(--ink2)'}">${fut&&!v?eurK(g):eurK(v)+(g?' / '+eurK(g):'')}${ok?' ✓':''}</span></div>`}).join('')}${!(c&&(c.amt||c.m))&&goalOf(y)?`<p class="hint" style="margin:10px 0 0">Calculé d'après ton objectif annuel : ${eur(goalOf(y))} ÷ 12 = ${eur(Math.round(goalOf(y)/12))} par mois.</p>`:''}</div>`}
 function sheetGoalM(){const y=V.y,c=S.cl&&S.cl['goalm:'+y]||{};
   layer(`<div class="grab"></div><h3>Objectifs mensuels ${y}</h3>
    <div class="grp"><div class="fld"><label style="width:auto">Par mois (€)</label><input id="gm-amt" inputmode="decimal" placeholder="Ex. 20000" value="${c.amt||(goalOf(y)?Math.round(goalOf(y)/12):'')}"></div></div>
