@@ -212,7 +212,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 18';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 19';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -507,6 +507,8 @@ function render(){
   <div class="card"><h2>${chartTitle}</h2>
     <div class="chart" id="chart"><div class="grid"><span style="top:0"><em>${eurK(nice)}</em></span><span style="top:50%"><em>${eurK(nice/2)}</em></span><span style="top:100%"></span></div>
     <div class="bars">${bars}</div><div class="tip" id="tip"></div></div></div>
+  ${V.mode==='all'?(()=>{const bm=Object.entries(bt).filter(([,v])=>v>0).sort((x,y)=>y[1]-x[1]);if(!bm.length)return '';const sh=V.allMonths?bm.slice(0,24):bm.slice(0,5),mx=bm[0][1];
+    return `<div class="card"><h2>Meilleurs mois ${bm.length>5?`<button data-act="allmo">${V.allMonths?'Réduire':'Tout voir'}</button>`:''}</h2>${sh.map(([k,v],i)=>`<div class="rank"><span class="k">${i+1}</span><div class="m"><div class="nm"><span>${MONTHS[+k.slice(5)-1][0].toUpperCase()+MONTHS[+k.slice(5)-1].slice(1)} ${k.slice(0,4)}</span><span>${eur(v)}</span></div><div class="bar"><i style="width:${v/mx*100}%"></i></div></div><span class="c"></span></div>`).join('')}</div>`})():''}
   <div class="card"><h2>Sources de revenus</h2>
     ${slices.length?`<div class="donut">${donut(slices,tot,colors)}<div class="legend">${slices.map(s=>`<div><i style="background:${colors[s.k]||'var(--cx)'}"></i><span>${esc(s.label)}</span><b>${eurK(s.total)}<small>${Math.round(s.total/tot*100)} %</small></b></div>`).join('')}</div></div>`:'<div class="empty">Aucune vente sur cette période</div>'}</div>
   <div class="card"><h2>Meilleurs clients ${byCl.length>5?`<button data-act="allcl">${V.allClients?'Réduire':'Tout voir'}</button>`:''}</h2>
@@ -706,6 +708,7 @@ document.addEventListener('click',e=>{
   else if(a==='next'&&canNext()){if(V.mode==='month'){if(++V.m>11){V.m=0;V.y++}}else V.y++}
   else if(a==='pick'){const k=el.dataset.k;V.y=+k.slice(0,4);V.m=+k.slice(5)-1;V.mode='month'}
   else if(a==='allcl')V.allClients=!V.allClients;
+  else if(a==='allmo')V.allMonths=!V.allMonths;
   else if(a==='alltx')V.allTx=!V.allTx;
   else if(a==='add')return sheetAdd();
   else if(a==='edit')return sheetAdd(el.dataset.id);
