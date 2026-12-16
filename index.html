@@ -163,10 +163,19 @@ async function lockAsk(){const m=document.getElementById('lk-msg');
 function lockShow(){if(!LOCK)return;document.getElementById('lock').style.display='flex';document.getElementById('lk-msg').textContent='Verrouillé'}
 document.getElementById('lk-btn').addEventListener('click',lockAsk);
 if(LOCK){lockShow();lockAsk()}
+(function(){let y0=0,dy=0,sh=null,drag=false;
+  document.addEventListener('touchstart',e=>{sh=e.target.closest&&e.target.closest('.sheet');if(!sh)return;y0=e.touches[0].clientY;dy=0;drag=false},{passive:true});
+  document.addEventListener('touchmove',e=>{if(!sh)return;dy=e.touches[0].clientY-y0;
+    if(!drag&&dy>8&&sh.scrollTop<=0)drag=true;
+    if(drag){if(e.cancelable)e.preventDefault();sh.style.transition='none';sh.style.transform='translateY('+Math.max(0,dy)+'px)'}},{passive:false});
+  const end=()=>{if(!sh)return;const s=sh;sh=null;if(!drag)return;drag=false;
+    if(dy>110){s.style.transition='transform .2s ease-out';s.style.transform='translateY(110%)';setTimeout(closeLayer,190)}
+    else{s.style.transition='transform .2s ease-out';s.style.transform=''}};
+  document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)})();
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 8';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 9';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -275,6 +284,8 @@ function persons(){const m={};S.tx.filter(t=>!t.agg).forEach(t=>{(m[pk(t)]=m[pk(
     const gs={};p.tx.forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});p.rem=0;p.due='';
     Object.values(gs).forEach(l=>{const i=grpInfo(l);if(i.rem){p.rem+=i.rem;if(i.due&&(!p.due||i.due<p.due))p.due=i.due}});
     p.pct=(S.cl&&S.cl[p.k]&&S.cl[p.k].pct)||0;return p})}
+function acSet(){const gs={};S.tx.filter(t=>!t.agg).forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});const out=new Set();
+  Object.values(gs).forEach(l=>{if(l[0].source!=='Mentorat')return;l.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);const i=grpInfo(l),fin=Math.max(i.tot,i.paid),f=l[0];if(fin>f.amount&&f.amount<=0.25*fin)out.add(f.id)});return out}
 function openGroups(){const gs={};S.tx.filter(t=>!t.agg).forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});
   return Object.entries(gs).map(([g,l])=>{const i=grpInfo(l);return Object.assign({g,name:l[0].client,source:l[0].source},i)}).filter(x=>x.rem>0)}
 function setCl(k,o){S.cl=S.cl||{};S.cl[k]=Object.assign({},S.cl[k]||{},o,{u:Date.now()});save()}
@@ -307,7 +318,7 @@ function renderClients(){const ps=persons(),rem=ps.reduce((a,p)=>a+p.rem,0),nope
   <div class="card" style="padding:4px 14px 10px" id="cl-list">${clList()}</div>
   <p class="hint" style="margin:10px 4px 90px">Un client = une personne, tous ses paiements (mentorat, affiliation…) additionnés. Touche un client pour voir le détail, régler son % de payout ou le fusionner avec un autre.</p>
   <div class="dock"><button class="fab" data-act="add">${ICON.plus}Ajouter une vente</button></div>`}
-function sheetClient(k){const p=persons().find(x=>x.k===k);if(!p)return;const others=persons().filter(x=>x.k!==k).sort((a,b)=>a.label.localeCompare(b.label,'fr',{sensitivity:'base'}));
+function sheetClient(k){const AC=acSet();const p=persons().find(x=>x.k===k);if(!p)return;const others=persons().filter(x=>x.k!==k).sort((a,b)=>a.label.localeCompare(b.label,'fr',{sensitivity:'base'}));
   layer(`<div class="grab"></div><h3>${esc(p.label)}</h3>
    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>Total payé</span><b>${eur(p.total)}</b></div><div class="stat"><span>Reste à payer</span><b class="${p.rem?'red':''}">${p.rem?eur(p.rem):'—'}</b>${p.due?`<i>le ${fdate({date:p.due})}</i>`:''}</div></div>
    ${(()=>{const gs={};p.tx.filter(t=>t.source==='Mentorat').forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});
@@ -315,7 +326,7 @@ function sheetClient(k){const p=persons().find(x=>x.k===k);if(!p)return;const ot
        <div class="grp" style="margin-top:10px"><div class="fld"><label>Total à payer</label><input data-gt="${esc(g)}" inputmode="decimal" placeholder="Ex. 5000" value="${i.tot||''}"></div><div class="fld"><label>Reste le</label><input data-gd="${esc(g)}" type="date" value="${i.due||''}"></div></div>
        <p class="hint" style="margin:8px 2px">${i.tot?(i.rem?'<b class="red">Reste à payer : '+eur(i.rem)+'</b>':'Paiement complet.'):'Pas de total renseigné : ajoute-le pour suivre le reste.'}</p>
        <div style="display:flex;gap:8px"><button class="btn s" style="margin:0" data-act="grpsave" data-g="${esc(g)}">Enregistrer</button><button class="btn p" style="margin:0" data-act="gpay" data-g="${esc(g)}">+ Paiement</button></div></div>`}).join('')})()}
-   <div class="grp" style="margin-top:12px">${p.tx.slice().reverse().map(t=>`<button class="row" data-act="edit" data-id="${t.id}" style="padding:10px 14px"><span style="min-width:0"><div class="n">${esc(t.source)}${t.total&&t.total>t.amount?` · prix ${eur(t.total)}`:''}</div><div class="s">${fdate(t)}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join('')}</div>
+   <div class="grp" style="margin-top:12px">${p.tx.slice().reverse().map(t=>`<button class="row" data-act="edit" data-id="${t.id}" style="padding:10px 14px"><span style="min-width:0"><div class="n">${esc(t.source)}${AC.has(t.id)?' · Acompte':''}${t.total&&t.total>t.amount?` · prix ${eur(t.total)}`:''}</div><div class="s">${fdate(t)}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join('')}</div>
    <div class="grp" style="margin-top:12px"><div class="fld"><label style="width:auto">% de payout reversé</label><input id="c-pct" inputmode="decimal" placeholder="Ex. 10" value="${p.pct||''}"></div></div>
    <button class="btn p" data-act="clpct" data-k="${esc(k)}">Enregistrer le %</button>
    ${others.length?`<div class="grp" style="margin-top:12px"><div class="fld"><label style="width:auto">Fusionner avec</label><select id="c-merge" style="flex:1;border:0;background:transparent;color:var(--ink);font:16px inherit;text-align:right"><option value="">Choisir…</option>${others.map(o=>`<option value="${esc(o.k)}">${esc(o.label)}</option>`).join('')}</select></div></div>
@@ -352,7 +363,7 @@ function render(){
   if(V.mode==='global')return renderGlobal();
   if(V.mode==='clients')return renderClients();
   const list=S.tx.filter(t=>inP(t)),sales=list.filter(t=>!t.agg),ment=sales.filter(t=>t.source==='Mentorat'),incomp=new Set(S.tx.filter(t=>/jamais compl/i.test(t.note||'')).map(t=>t.g||t.id)),ngroups=new Set(ment.map(t=>t.g||t.id)).size,gcount=(()=>{const c={};S.tx.forEach(t=>{if(!t.agg){const k=t.g||t.id;c[k]=(c[k]||0)+1}});return c})(),aggSum=sum(list.filter(t=>t.agg)),tot=sum(list),pp=prevP(),prevTot=pp?sum(S.tx.filter(t=>inP(t,pp))):0;
-  const colors=srcColors();
+  const colors=srcColors(),AC=acSet();
   const title=V.mode==='month'?`${MONTHS[V.m]} ${V.y}`:V.mode==='year'?`Année ${V.y}`:'Depuis le début';
   let delta='';
   if(pp&&prevTot>0){const p=(tot-prevTot)/prevTot*100;const up=p>=0;
@@ -421,7 +432,7 @@ function render(){
     ${shown.length?shown.map((c,i)=>`<div class="rank"><span class="k">${i+1}</span><div class="m"><div class="nm"><span>${esc(c.label)}${nameCt[c.label.toLowerCase()]>1?` · ${MS[+c.date.slice(5,7)-1]} ${c.date.slice(0,4)}`:''}</span><span>${eur(c.total)}</span></div><div class="bar"><i style="width:${c.total/clMax*100}%"></i></div></div><span class="c">${gcount[c.k]>1?'en '+gcount[c.k]+' fois':''}${incomp.has(c.k)?'<br>jamais complété':''}</span></div>`).join(''):'<div class="empty">Aucune vente sur cette période</div>'}</div>
   <div class="card"><h2>Ventes ${txs.length>6?`<button data-act="alltx">${V.allTx?'Réduire':`Tout voir (${txs.length})`}</button>`:''}</h2>
     ${txShown.length?txShown.map(t=>`<button class="row" data-act="edit" data-id="${t.id}"><span class="av" style="background:${colors[t.source]||'var(--cx)'}">${esc((t.client[0]||'?').toUpperCase())}</span>
-      <span style="min-width:0"><div class="n">${esc(t.client)}</div><div class="s">${esc(t.source)} · ${fdate(t)}${gcount[t.g||t.id]>1?' · en '+gcount[t.g||t.id]+' fois':''}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join(''):'<div class="empty">Appuie sur « Ajouter une vente » pour commencer</div>'}</div>
+      <span style="min-width:0"><div class="n">${esc(t.client)}</div><div class="s">${esc(t.source)}${AC.has(t.id)?' · Acompte':''} · ${fdate(t)}${gcount[t.g||t.id]>1?' · en '+gcount[t.g||t.id]+' fois':''}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join(''):'<div class="empty">Appuie sur « Ajouter une vente » pour commencer</div>'}</div>
   <div class="dock"><button class="fab" data-act="add">${ICON.plus}Ajouter une vente</button></div>`;
 }
 function niceMax(v){const p=Math.pow(10,Math.floor(Math.log10(v)));const n=v/p;return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
