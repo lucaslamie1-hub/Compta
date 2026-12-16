@@ -162,9 +162,9 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .hero .big{font-size:60px;letter-spacing:-.025em;word-spacing:-.04em;margin:2px 0 6px;white-space:nowrap}
 .pill{padding:0;background:none!important;font-size:15px}
 .stats{gap:0;background:var(--card);border-radius:22px;padding:16px 0}
-.stat{background:none;box-shadow:none;border-radius:0;padding:0 16px;min-width:0}
+.stat{background:none;box-shadow:none;border-radius:0;padding:0 12px 0 14px;min-width:0}
 .stat+.stat{box-shadow:inset .5px 0 0 var(--sep)}
-.stat span{font-size:13px}.stat b{font-size:22px;font-weight:600;letter-spacing:-.02em}
+.stat span{font-size:12.5px;white-space:nowrap}.stat b{font-size:22px;font-weight:600;letter-spacing:-.02em}
 .mcard{border-radius:20px}
 .csearch{border-radius:20px;background:var(--fill)}.av{display:none}.row{grid-template-columns:1fr auto;padding:12px 0}
 .sheet{border-radius:28px 28px 0 0}.ov{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -214,7 +214,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 25';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 26';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -517,7 +517,7 @@ function render(){
 
   document.getElementById('app').innerHTML=head()+`
   ${V.mode==='all'?`<div style="height:14px"></div>`:`<div class="nav"><b>${title}</b><span class="nb"><button data-act="prev" aria-label="Précédent">${ICON.l}</button><button data-act="next" aria-label="Suivant" ${canNext()?'':'disabled'}>${ICON.r}</button></span></div>`}
-  <div class="card hero"><div class="lbl">Revenus · ${V.mode==='all'?'depuis le début':V.mode==='year'?V.y:title}</div>
+  <div class="card hero"><div class="lbl">Revenus</div>
     <div class="big" style="font-size:${bigSz(bigTxt(eur(tot)))}px">${bigTxt(eur(tot))}</div>${delta||`<span class="pill" style="background:var(--fill);color:var(--ink2)">${list.length} ligne${list.length>1?'s':''}</span>`}
     ${aggSum?`<div class="hint" style="margin:10px 0 0">dont ${eur(aggSum)} sans détail par client (total repris de Notion)</div>`:''}</div>
   <div class="stats">
@@ -525,6 +525,8 @@ function render(){
     <div class="stat"><span>Panier moyen</span><b>${ngroups?eurK(sum(ment)/ngroups):'—'}</b><i>Mentorat</i></div>
     <div class="stat"><span>${s3[0]}</span><b>${s3[1]}</b><i>${s3[2]}</i></div>
   </div>
+  ${V.mode==='month'?(()=>{const g=goalmOf(V.y,V.m);if(!g)return `<div class="card"><h2>Objectif du mois<button data-act="goalm">Définir</button></h2><div class="hint" style="margin:0">Fixe un objectif mensuel pour suivre ta progression.</div></div>`;const ok=tot>=g;
+    return `<div class="card"><h2>Objectif du mois<span style="text-transform:none;letter-spacing:0;font-weight:600;color:${ok?'var(--good)':'var(--ink2)'}">${Math.min(999,Math.round(tot/g*100))} %</span><button data-act="goalm">Modifier</button></h2><div class="bar" style="margin:0;height:10px;border-radius:5px;background:var(--fill);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100,tot/g*100)}%;border-radius:5px;background:${ok?'var(--c1)':'var(--accent)'}"></i></div><div class="hint" style="margin:10px 0 0">${eur(tot)} sur ${eur(g)}${ok?' · Objectif atteint':` · Reste ${eur(g-tot)}`}</div></div>`})():''}
   ${(()=>{const o=['Mentorat','Crypto','IM','Autre','Affiliation','Bonus'].map(k=>{const l=sales.filter(t=>t.source===k);return {k,n:new Set(l.map(t=>t.g||t.id)).size,v:sum(l)}}).filter(x=>x.n).sort((a,b)=>b.v-a.v);
     return o.length?`<div class="card"><h2>Par activité</h2>${o.map(x=>`<button class="rank" data-act="act" data-s="${x.k}" style="grid-template-columns:1fr auto 14px;padding:8px 0;width:100%;text-align:left"><div class="nm"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${colors[x.k]||'var(--cx)'};margin-right:8px"></i>${x.k}</span><span style="color:var(--ink2);font-weight:400">${x.n} ${x.k==='Affiliation'?'Paiement':'Personne'}${x.n>1?'s':''}</span></div><b style="color:${tc(colors[x.k])}">${eur(x.v)}</b><span style="color:var(--ink3)">›</span></button>`).join('')}</div>`:''})()}
   ${V.mode==='all'?yearSplit():''}
