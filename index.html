@@ -5,7 +5,7 @@
 <title>Compta</title>
 <meta name="claude:search" content="Application de suivi de revenus pour indépendant : bilan mensuel et annuel, répartition par source de revenu, classement des meilleurs clients et évolution mois par mois. Ajout rapide d'une vente, import CSV. Design épuré inspiré d'Apple, mode clair et sombre.">
 <meta name="color-scheme" content="light dark">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -181,6 +181,8 @@ button{cursor:pointer;border:0;background:none;padding:0}
 #app{will-change:auto}
 body[data-cur=AED] .stat b{font-size:17px}body[data-cur=USD] .stat b{font-size:20px}
 select{max-width:100%;min-width:0}
+html,body,button,a,input,select,label,.card,.row,.rank,.tabs{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
@@ -215,7 +217,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 31';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 32';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
