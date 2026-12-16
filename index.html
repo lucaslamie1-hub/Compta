@@ -132,10 +132,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .chips button{background:var(--fill);border-radius:99px;padding:5px 11px;font-size:13px;font-weight:500}
 
 /* couleurs */
-.stats .stat:nth-child(1){border-top:3px solid var(--c0)}.stats .stat:nth-child(2){border-top:3px solid var(--c2)}.stats .stat:nth-child(3){border-top:3px solid var(--c1)}
-.stats .stat:nth-child(1) b{color:var(--c0)}.stats .stat:nth-child(2) b{color:var(--c2)}.stats .stat:nth-child(3) b{color:var(--c1)}
 .bcol i{background:var(--accent)}
-.mcard{border-left:4px solid var(--c0)}
 .card h2{color:var(--ink2)}
 </style>
 </head>
@@ -183,7 +180,11 @@ function seed(){const out=[],open={};let gi=0;
   return out}
 function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&Array.isArray(j.tx))return j}catch(e){}
   return {tx:seed(),demo:false}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}queuePush()}
+let base={};
+const sig=t=>{const o=Object.assign({},t);delete o.u;return JSON.stringify(o)};
+function rebase(){base={};(S.tx||[]).forEach(t=>base[t.id]=sig(t))}
+function stamp(){const cur={},now=Date.now();S.tx.forEach(t=>{cur[t.id]=1;if(base[t.id]!==sig(t))t.u=now});S.del=S.del||{};Object.keys(base).forEach(id=>{if(!cur[id])S.del[id]=now});rebase()}
+function save(){stamp();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}queuePush();ghPush()}
 let DB=null,synced={},pushing=Promise.resolve(),busy=0,remoteReady=false;
 function monthsMap(){const m={};S.tx.forEach(t=>{const k=t.date.slice(0,7);(m[k]=m[k]||[]).push(t)});return m}
 function queuePush(){if(!DB||!remoteReady)return;busy++;
@@ -201,8 +202,38 @@ async function initSync(){
       remoteReady=true;S={tx:all,demo:false};fixG();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
       if(!document.getElementById('layer').innerHTML)render();else paintSync()},()=>{DB=null;paintSync()});
   }catch(e){}}
-function paintSync(){const d=document.getElementById('syncdot');if(d){d.style.background=DB&&remoteReady?'#34C759':'var(--ink3)';d.title=DB&&remoteReady?'Synchronisé':'Local'}}
-let S=load();
+/* ---------- synchro GitHub (dépôt privé de données) ---------- */
+let GH=null,ghEtag=null,ghSha=null,ghState=GH?'wait':'off',ghErr='',ghBusy=false,ghQueued=false,ghDirty=false,ghTimer=0,ghRender=false;
+try{GH=JSON.parse(localStorage.getItem('compta.gh'));if(GH&&GH.token)ghState='wait';else GH=null}catch(e){GH=null}
+const syncOK=()=>(DB&&remoteReady)||(GH&&ghState==='ok');
+const b64=str=>btoa(unescape(encodeURIComponent(str))),unb64=str=>decodeURIComponent(escape(atob(str.replace(/\s/g,''))));
+const canon=o=>JSON.stringify((o.tx||[]).slice().sort((a,b)=>a.id<b.id?-1:1))+JSON.stringify(Object.keys(o.del||{}).sort().map(k=>[k,o.del[k]]));
+function ghMerge(r){const del={};[r.del||{},S.del||{}].forEach(d=>{for(const id in d)del[id]=Math.max(del[id]||0,d[id])});
+  const m={};[...(r.tx||[]),...S.tx].forEach(t=>{const o=m[t.id];if(!o||(t.u||0)>(o.u||0))m[t.id]=t});
+  return {tx:Object.values(m).filter(t=>!(del[t.id]!==undefined&&del[t.id]>=(t.u||0))),del}}
+function ghReq(method,body,cond){return fetch('https://api.github.com/repos/'+GH.repo+'/contents/data.json',{method,cache:'no-store',headers:Object.assign({Authorization:'Bearer '+GH.token,Accept:'application/vnd.github+json'},cond&&ghEtag?{'If-None-Match':ghEtag}:{},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined})}
+function ghPush(){if(!GH)return;ghDirty=true;clearTimeout(ghTimer);ghTimer=setTimeout(()=>ghSync(),300)}
+async function ghSync(force){if(!GH)return;if(ghBusy){ghQueued=true;return}ghBusy=true;
+  try{for(let k=0;k<4;k++){
+      const r=await ghReq('GET',null,!ghDirty&&!force);let rem={tx:[],del:{}};
+      if(r.status===304){ghState='ok';break}
+      if(r.status===401||r.status===403)throw new Error('Token refusé ou sans droit sur ce dépôt');
+      if(r.status===404){ghSha=null;ghEtag=null}
+      else if(r.status===200){const j=await r.json();ghSha=j.sha;ghEtag=r.headers.get('ETag');rem=JSON.parse(unb64(j.content))||rem}
+      else throw new Error('Erreur GitHub '+r.status);
+      const mg=ghMerge(rem),localCh=canon(mg)!==canon(S),remCh=r.status===404||canon(mg)!==canon(rem);
+      if(localCh){S.tx=mg.tx;S.del=mg.del;rebase();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}ghRender=true}
+      if(remCh){const pr=await ghReq('PUT',Object.assign({message:'sync',content:b64(JSON.stringify({v:1,tx:mg.tx,del:mg.del}))},ghSha?{sha:ghSha}:{}));
+        if(pr.status===409||pr.status===422){ghEtag=null;ghSha=null;continue}
+        if(!pr.ok)throw new Error(pr.status===404?'Dépôt introuvable ou token sans accès':'Erreur GitHub '+pr.status);
+        const pj=await pr.json();ghSha=pj.content.sha;ghEtag=null}
+      ghDirty=false;ghState='ok';ghErr='';break}
+  }catch(e){ghState='err';ghErr=(e&&e.message)||'Hors connexion'}
+  finally{ghBusy=false;paintSync();if(ghRender&&!document.getElementById('layer').innerHTML){ghRender=false;render()}if(ghQueued){ghQueued=false;ghSync()}}}
+function paintSync(){const d=document.getElementById('syncdot');if(d){const e=GH&&ghState==='err';d.style.background=syncOK()?'#34C759':e?'#FF3B30':'var(--ink3)';d.title=syncOK()?'Synchronisé':e?'Erreur de synchronisation : '+ghErr:'Local'}}
+setInterval(()=>{if(GH&&!document.hidden){ghSync();if(ghRender&&!document.getElementById('layer').innerHTML){ghRender=false;render()}}},4000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ghSync()});window.addEventListener('focus',()=>ghSync());
+let S=load();rebase();
 function fixG(){}
 fixG();
 let V={mode:'month',y:now.getFullYear(),m:now.getMonth(),allClients:false,allTx:false,sheet:null};
@@ -220,7 +251,7 @@ const canNext=()=>V.mode==='month'?(V.y<now.getFullYear()||V.m<now.getMonth()):V
 
 /* ---------- rendu ---------- */
 function head(){return `
-  <div class="top"><h1>Compta</h1><div style="display:flex;gap:12px;align-items:center"><span id="syncdot" style="width:9px;height:9px;border-radius:50%;background:${DB&&remoteReady?'#34C759':'var(--ink3)'}" title="${DB&&remoteReady?'Synchronisé':'Local'}"></span><button class="icon-btn" data-act="settings" aria-label="Réglages">${ICON.gear}</button></div></div>
+  <div class="top"><h1>Compta</h1><div style="display:flex;gap:12px;align-items:center"><span id="syncdot" style="width:9px;height:9px;border-radius:50%;background:${syncOK()?'#34C759':GH&&ghState==='err'?'#FF3B30':'var(--ink3)'}" title="${syncOK()?'Synchronisé':'Local'}"></span><button class="icon-btn" data-act="settings" aria-label="Réglages">${ICON.gear}</button></div></div>
   ${S.demo?`<div class="banner"><span>Données de démonstration</span><button data-act="cleardemo">Repartir de zéro</button></div>`:''}
   <div class="seg" style="max-width:200px;margin:0 0 10px auto">${[['EUR','€'],['AED','AED'],['USD','$']].map(([c,l])=>`<button class="${CUR===c?'on':''}" data-act="cur" data-c="${c}">${l}</button>`).join('')}</div>
   <div class="seg" style="grid-template-columns:repeat(4,1fr)">${[['month','Mois'],['year','Année'],['global','Global'],['all','Total']].map(([m,l])=>`<button class="${V.mode===m?'on':''}" data-act="mode" data-m="${m}">${l}</button>`).join('')}</div>`}
@@ -351,6 +382,10 @@ function sheetAdd(id){
 function sheetSettings(){
   layer(`<div class="grab"></div><h3>Réglages</h3>
    <div class="grp"><div class="fld"><label style="width:auto;color:var(--ink)">${S.tx.length} ventes enregistrées</label></div></div>
+   ${window.claude&&window.claude.use?'':`<h4 style="margin:18px 4px 6px;font-size:13px;color:var(--ink2);text-transform:uppercase;letter-spacing:.02em">Synchronisation entre appareils</h4>
+   <div class="grp"><div class="fld"><label>Dépôt</label><input id="gh-repo" value="${esc(GH?GH.repo:'lucaslamie1-hub/compta-data')}" autocapitalize="off" autocorrect="off"></div><div class="fld"><label>Token</label><input id="gh-tok" type="password" placeholder="${GH?'enregistré sur cet appareil':'colle ton token GitHub'}" autocapitalize="off" autocorrect="off"></div></div>
+   <p class="hint" id="gh-st">${GH?(ghState==='ok'?'Synchronisé ✓':ghState==='err'?'Erreur : '+esc(ghErr):'Synchronisation…'):'Non activée sur cet appareil.'}</p>
+   <button class="btn p" data-act="ghon">${GH?'Mettre à jour':'Activer la synchronisation'}</button>${GH?'<button class="btn s" data-act="ghoff">Désactiver sur cet appareil</button>':''}`}
    <div class="grp"><div class="fld"><label style="width:auto;color:var(--ink)">1 € = … $</label><input id="f-fx" inputmode="decimal" value="${String(FX.usd).replace('.',',')}"></div></div>
    <p class="hint">Taux € → $ utilisé pour les affichages en dollars et en dirhams (1 $ = 3,6725 AED, taux fixe). ${FX.d?'Mis à jour le '+FX.d+'.':'Valeur par défaut, à mettre à jour.'}</p>
    <button class="btn s" data-act="fx">Enregistrer le taux</button>
@@ -426,6 +461,11 @@ function importText(name,text){
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='ovclose'){if(e.target===el)closeLayer();return}
+  if(a==='ghon'){const repo=document.getElementById('gh-repo').value.trim().replace(/^https?:\/\/github.com\//,'').replace(/\.git$/,''),tok=document.getElementById('gh-tok').value.trim()||(GH?GH.token:'');
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){document.getElementById('gh-st').textContent='Renseigne le dépôt (ex. nom/compta-data) et le token.';return}
+    GH={repo,token:tok};ghEtag=ghSha=null;ghState='wait';try{localStorage.setItem('compta.gh',JSON.stringify(GH))}catch(e){}
+    document.getElementById('gh-st').textContent='Connexion…';ghSync(true).then(()=>{const h=document.getElementById('gh-st');if(h)h.textContent=ghState==='ok'?'Synchronisé ✓':'Erreur : '+ghErr});return}
+  if(a==='ghoff'){GH=null;ghState='off';try{localStorage.removeItem('compta.gh')}catch(e){}closeLayer();render();return}
   if(a==='cur'){CUR=el.dataset.c;try{localStorage.setItem('compta.cur',CUR)}catch(e){}render();return}
   if(a==='gr'){V.gr=+el.dataset.n;render();return}
   if(a==='fx'){const v=parseFloat(document.getElementById('f-fx').value.replace(',','.'));if(v>0){FX={usd:v,d:new Date().toLocaleDateString('fr-FR')};try{localStorage.setItem('compta.fx',JSON.stringify(FX))}catch(e){}closeLayer();render()}return}
@@ -474,7 +514,7 @@ document.addEventListener('pointerover',e=>{const c=e.target.closest('.col');con
   let x=r.left-ch.left+r.width/2;x=Math.max(46,Math.min(ch.width-46,x));
   const h=c.querySelector('.b').getBoundingClientRect().height;
   tip.style.left=x+'px';tip.style.top=Math.max(40,(r.bottom-ch.top)-22-h-6)+'px';tip.style.opacity=1});
-render();initSync();refreshFX();document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFX()});
+render();initSync();refreshFX();ghSync(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFX()});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 </script>
 </body>
