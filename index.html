@@ -175,7 +175,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 9';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 10';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -284,8 +284,7 @@ function persons(){const m={};S.tx.filter(t=>!t.agg).forEach(t=>{(m[pk(t)]=m[pk(
     const gs={};p.tx.forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});p.rem=0;p.due='';
     Object.values(gs).forEach(l=>{const i=grpInfo(l);if(i.rem){p.rem+=i.rem;if(i.due&&(!p.due||i.due<p.due))p.due=i.due}});
     p.pct=(S.cl&&S.cl[p.k]&&S.cl[p.k].pct)||0;return p})}
-function acSet(){const gs={};S.tx.filter(t=>!t.agg).forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});const out=new Set();
-  Object.values(gs).forEach(l=>{if(l[0].source!=='Mentorat')return;l.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);const i=grpInfo(l),fin=Math.max(i.tot,i.paid),f=l[0];if(fin>f.amount&&f.amount<=0.25*fin)out.add(f.id)});return out}
+function acSet(){return new Set(S.tx.filter(t=>t.ac).map(t=>t.id))}
 function openGroups(){const gs={};S.tx.filter(t=>!t.agg).forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});
   return Object.entries(gs).map(([g,l])=>{const i=grpInfo(l);return Object.assign({g,name:l[0].client,source:l[0].source},i)}).filter(x=>x.rem>0)}
 function setCl(k,o){S.cl=S.cl||{};S.cl[k]=Object.assign({},S.cl[k]||{},o,{u:Date.now()});save()}
@@ -448,7 +447,7 @@ function gcount0(t){const k=t.g||t.id;return S.tx.filter(x=>(x.g||x.id)===k).len
 function sheetAdd(id){
   const t=id?S.tx.find(x=>x.id===id):null;
   const cur=t?t.source:'Mentorat';const opts=['Mentorat','Affiliation','Autre'];if(!opts.includes(cur))opts.push(cur);
-  const clients=[...new Set(S.tx.map(x=>x.client))].sort();const multi=!!(t&&t.total&&t.total>0&&cur==='Mentorat');
+  const clients=[...new Set(S.tx.map(x=>x.client))].sort();const multi=!!(t&&((t.total&&t.total>0)||t.ac)&&cur==='Mentorat');
   layer(`<div class="grab"></div><h3>${t?'Modifier la vente':'Nouvelle vente'}</h3>
    <div class="seg" id="src-seg" style="grid-template-columns:repeat(${opts.length},1fr);margin-bottom:6px">${opts.map(o=>`<button class="${o===cur?'on':''}" data-act="src" data-s="${esc(o)}">${esc(o)}</button>`).join('')}</div>
    <input type="hidden" id="f-src" value="${esc(cur)}">
@@ -459,6 +458,8 @@ function sheetAdd(id){
    <div id="amt-lbl" style="text-align:center;color:var(--ink2);font-size:13px;margin-top:8px">${multi?'Payé aujourd\'hui':'Montant'}</div>
    <input class="amt" id="f-amt" inputmode="decimal" placeholder="0 €" value="${t?t.amount:''}" autocomplete="off">
    <div id="multi-box" style="${multi?'':'display:none'}">
+    <div class="seg" id="kind-seg" style="grid-template-columns:1fr 1fr;margin:8px 0 2px"><button class="${t?(t.ac?'on':''):'on'}" data-act="kind" data-k="ac">Acompte</button><button class="${t?(t.ac?'':'on'):''}" data-act="kind" data-k="">Paiement</button></div>
+    <input type="hidden" id="f-kind" value="${t?(t.ac?'ac':''):'ac'}">
     <div class="grp"><div class="fld"><label>Total à payer</label><input id="f-tot" inputmode="decimal" placeholder="Ex. 5000" value="${t&&t.total?t.total:''}" autocomplete="off"></div>
      <div class="fld"><label>Reste le</label><input id="f-due" type="date" value="${t&&t.due?t.due:''}"></div></div>
     <p class="hint" id="rest-hint" style="margin:6px 4px"></p>
@@ -477,7 +478,7 @@ function sheetAdd(id){
   if(!t)setTimeout(()=>document.getElementById('f-amt')?.focus(),60);else updRest();
 }
 function linkGroup(g){const l=S.tx.filter(x=>(x.g||x.id)===g);if(!l.length)return;const i=grpInfo(l),x={g,name:l[0].client,source:l[0].source,paid:i.paid,tot:i.tot,rem:i.rem};
-  document.getElementById('f-g').value=x.g;document.getElementById('f-prior').value=x.paid;document.getElementById('f-pm').value='multi';
+  document.getElementById('f-g').value=x.g;document.getElementById('f-prior').value=x.paid;document.getElementById('f-pm').value='multi';document.getElementById('f-kind').value='';document.querySelectorAll('#kind-seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===''));
   document.querySelectorAll('#pay-seg button').forEach(b=>b.classList.toggle('on',b.dataset.m==='multi'));document.getElementById('multi-box').style.display='';document.getElementById('amt-lbl').textContent="Payé aujourd'hui";
   document.getElementById('f-tot').value=x.tot||'';document.getElementById('f-amt').value=x.rem||'';document.getElementById('f-cl').value=x.name;
   document.querySelectorAll('#src-seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===x.source));document.getElementById('f-src').value=x.source;
@@ -574,6 +575,7 @@ function importText(name,text){
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='ovclose'){if(e.target===el)closeLayer();return}
+  if(a==='kind'){document.getElementById('f-kind').value=el.dataset.k;document.querySelectorAll('#kind-seg button').forEach(b=>b.classList.toggle('on',b===el));return}
   if(a==='paym'){const m=el.dataset.m;document.getElementById('f-pm').value=m;document.querySelectorAll('#pay-seg button').forEach(b=>b.classList.toggle('on',b===el));document.getElementById('multi-box').style.display=m==='multi'?'':'none';document.getElementById('amt-lbl').textContent=m==='multi'?"Payé aujourd'hui":'Montant';updRest();return}
   if(a==='nfois'){const tot=parseAmt(document.getElementById('f-tot').value);if(!tot){document.getElementById('f-tot').focus();return}document.getElementById('f-amt').value=Math.round(tot/(+el.dataset.n));updRest();return}
   if(a==='link'){linkGroup(el.dataset.g);return}
@@ -620,7 +622,7 @@ document.addEventListener('click',e=>{
     const rec={date:(v=>v.length===7?v+'-01':v)(document.getElementById('f-date').value||todayStr()),client:document.getElementById('f-cl').value.trim()||'—',source:document.getElementById('f-src').value.trim()||'Autre',amount,note:document.getElementById('f-note').value.trim()};
     {const ex0=el.dataset.id&&S.tx.find(x=>x.id===el.dataset.id);rec.nd=ex0&&ex0.nd?1:0}
     const multi=document.getElementById('f-pm').value==='multi'&&rec.source==='Mentorat',tot=parseAmt(document.getElementById('f-tot').value)||0,gl=document.getElementById('f-g').value;
-    rec.total=multi&&tot>0?tot:0;rec.due=multi&&rec.total?(document.getElementById('f-due').value||''):'';
+    rec.ac=multi&&document.getElementById('f-kind').value==='ac'?1:0;rec.total=multi&&tot>0?tot:0;rec.due=multi&&rec.total?(document.getElementById('f-due').value||''):'';
     let tx;if(el.dataset.id){tx=S.tx.find(x=>x.id===el.dataset.id);Object.assign(tx,rec)}else{tx={id:uid(),...rec};if(gl)tx.g=gl;S.tx.push(tx)}
     if(multi&&rec.total){const g=tx.g||tx.id;S.tx.forEach(x=>{if((x.g||x.id)===g)x.total=rec.total})}
     save();closeLayer();const[y,m]=[+rec.date.slice(0,4),+rec.date.slice(5,7)-1];if(V.mode!=='all'&&(V.y!==y||(V.mode==='month'&&V.m!==m))){V.y=y;V.m=m}}
