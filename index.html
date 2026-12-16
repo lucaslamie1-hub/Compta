@@ -136,6 +136,10 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .card h2{color:var(--ink2)}
 #lock{position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);align-items:center;justify-content:center;text-align:center}
 #lock .lk{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;width:min(320px,100%)}#lock h2{margin:0;font-size:28px}#lock p{margin:0;color:var(--ink2)}#lock .btn{width:100%}
+#tabs button{font-size:13px;padding:6px 0}
+.al{margin:16px 6px 4px;font-size:13px;font-weight:700;color:var(--ink2)}
+.csearch{width:100%;box-sizing:border-box;border:0;border-radius:12px;padding:12px 14px;background:var(--card);color:var(--ink);font:16px inherit;outline:0;margin-top:12px}
+.ptag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--fill);font-size:12px;color:var(--ink2)}
 </style>
 </head>
 <body>
@@ -158,9 +162,10 @@ async function lockAsk(){const m=document.getElementById('lk-msg');
 function lockShow(){if(!LOCK)return;document.getElementById('lock').style.display='flex';document.getElementById('lk-msg').textContent='Verrouillé'}
 document.getElementById('lk-btn').addEventListener('click',lockAsk);
 if(LOCK){lockShow();lockAsk()}
+document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 4';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 5';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -226,10 +231,11 @@ let GH=null,ghEtag=null,ghSha=null,ghState=GH?'wait':'off',ghErr='',ghBusy=false
 try{GH=JSON.parse(localStorage.getItem('compta.gh'));if(GH&&GH.token)ghState='wait';else GH=null}catch(e){GH=null}
 const syncOK=()=>(DB&&remoteReady)||(GH&&ghState==='ok');
 const b64=str=>btoa(unescape(encodeURIComponent(str))),unb64=str=>decodeURIComponent(escape(atob(str.replace(/\s/g,''))));
-const canon=o=>JSON.stringify((o.tx||[]).slice().sort((a,b)=>a.id<b.id?-1:1))+JSON.stringify(Object.keys(o.del||{}).sort().map(k=>[k,o.del[k]]));
+const canon=o=>JSON.stringify((o.tx||[]).slice().sort((a,b)=>a.id<b.id?-1:1))+JSON.stringify(Object.keys(o.del||{}).sort().map(k=>[k,o.del[k]]))+JSON.stringify(Object.keys(o.cl||{}).sort().map(k=>[k,o.cl[k]]));
 function ghMerge(r){const del={};[r.del||{},S.del||{}].forEach(d=>{for(const id in d)del[id]=Math.max(del[id]||0,d[id])});
   const m={};[...(r.tx||[]),...S.tx].forEach(t=>{const o=m[t.id];if(!o||(t.u||0)>(o.u||0))m[t.id]=t});
-  return {tx:Object.values(m).filter(t=>!(del[t.id]!==undefined&&del[t.id]>=(t.u||0))),del}}
+  const cl={};[r.cl||{},S.cl||{}].forEach(d=>{for(const k in d){if(!cl[k]||(d[k].u||0)>=(cl[k].u||0))cl[k]=d[k]}});
+  return {tx:Object.values(m).filter(t=>!(del[t.id]!==undefined&&del[t.id]>=(t.u||0))),del,cl}}
 function ghReq(method,body,cond){return fetch('https://api.github.com/repos/'+GH.repo+'/contents/data.json',{method,cache:'no-store',headers:Object.assign({Authorization:'Bearer '+GH.token,Accept:'application/vnd.github+json'},cond&&ghEtag?{'If-None-Match':ghEtag}:{},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined})}
 function ghPush(){if(!GH)return;ghDirty=true;clearTimeout(ghTimer);ghTimer=setTimeout(()=>ghSync(),300)}
 async function ghSync(force){if(!GH)return;if(ghBusy){ghQueued=true;return}ghBusy=true;
@@ -241,8 +247,8 @@ async function ghSync(force){if(!GH)return;if(ghBusy){ghQueued=true;return}ghBus
       else if(r.status===200){const j=await r.json();ghSha=j.sha;ghEtag=r.headers.get('ETag');rem=JSON.parse(unb64(j.content))||rem}
       else throw new Error('Erreur GitHub '+r.status);
       const mg=ghMerge(rem),localCh=canon(mg)!==canon(S),remCh=r.status===404||canon(mg)!==canon(rem);
-      if(localCh){S.tx=mg.tx;S.del=mg.del;rebase();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}ghRender=true}
-      if(remCh){const pr=await ghReq('PUT',Object.assign({message:'sync',content:b64(JSON.stringify({v:1,tx:mg.tx,del:mg.del}))},ghSha?{sha:ghSha}:{}));
+      if(localCh){S.tx=mg.tx;S.del=mg.del;S.cl=mg.cl;rebase();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}ghRender=true}
+      if(remCh){const pr=await ghReq('PUT',Object.assign({message:'sync',content:b64(JSON.stringify({v:1,tx:mg.tx,del:mg.del,cl:mg.cl}))},ghSha?{sha:ghSha}:{}));
         if(pr.status===409||pr.status===422){ghEtag=null;ghSha=null;continue}
         if(!pr.ok)throw new Error(pr.status===404?'Dépôt introuvable ou token sans accès':'Erreur GitHub '+pr.status);
         const pj=await pr.json();ghSha=pj.content.sha;ghEtag=null}
@@ -260,6 +266,17 @@ let V={mode:'month',y:now.getFullYear(),m:now.getMonth(),allClients:false,allTx:
 /* ---------- calculs ---------- */
 const ym=t=>[+t.date.slice(0,4),+t.date.slice(5,7)-1];
 const sum=l=>l.reduce((a,t)=>a+t.amount,0);
+const norm=x=>(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+const pk=t=>t.p||t.g||t.id;
+function grpInfo(l){const tot=Math.max(0,...l.map(t=>t.total||0)),paid=sum(l),due=l.map(t=>t.due).filter(Boolean).sort().pop()||'';return {tot,paid,rem:tot>paid?tot-paid:0,due}}
+function persons(){const m={};S.tx.filter(t=>!t.agg).forEach(t=>{(m[pk(t)]=m[pk(t)]||{k:pk(t),tx:[]}).tx.push(t)});
+  return Object.values(m).map(p=>{p.tx.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);p.label=p.tx[0].client.trim();p.total=sum(p.tx);p.by={};p.tx.forEach(t=>p.by[t.source]=(p.by[t.source]||0)+t.amount);
+    const gs={};p.tx.forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});p.rem=0;p.due='';
+    Object.values(gs).forEach(l=>{const i=grpInfo(l);if(i.rem){p.rem+=i.rem;if(i.due&&(!p.due||i.due<p.due))p.due=i.due}});
+    p.pct=(S.cl&&S.cl[p.k]&&S.cl[p.k].pct)||0;return p})}
+function openGroups(){const gs={};S.tx.filter(t=>!t.agg).forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});
+  return Object.entries(gs).map(([g,l])=>{const i=grpInfo(l);return Object.assign({g,name:l[0].client,source:l[0].source},i)}).filter(x=>x.rem>0)}
+function setCl(k,o){S.cl=S.cl||{};S.cl[k]=Object.assign({},S.cl[k]||{},o,{u:Date.now()});save()}
 function inP(t,p=V){const [y,m]=ym(t);return p.mode==='all'||(y===p.y&&(p.mode==='year'||m===p.m))}
 function prevP(){return V.mode==='month'?(V.m?{mode:'month',y:V.y,m:V.m-1}:{mode:'month',y:V.y-1,m:11}):V.mode==='year'?{mode:'year',y:V.y-1}:null}
 function srcColors(){const tot={};S.tx.forEach(t=>tot[t.source]=(tot[t.source]||0)+t.amount);
@@ -273,7 +290,32 @@ function head(){return `
   <div class="top"><h1>Compta</h1><div style="display:flex;gap:12px;align-items:center"><span id="syncdot" style="width:9px;height:9px;border-radius:50%;background:${syncOK()?'#34C759':GH&&ghState==='err'?'#FF3B30':'var(--ink3)'}" title="${syncOK()?'Synchronisé':'Local'}"></span><button class="icon-btn" data-act="settings" aria-label="Réglages">${ICON.gear}</button></div></div>
   ${S.demo?`<div class="banner"><span>Données de démonstration</span><button data-act="cleardemo">Repartir de zéro</button></div>`:''}
   <div class="seg" style="max-width:200px;margin:0 0 10px auto">${[['EUR','€'],['AED','AED'],['USD','$']].map(([c,l])=>`<button class="${CUR===c?'on':''}" data-act="cur" data-c="${c}">${l}</button>`).join('')}</div>
-  <div class="seg" style="grid-template-columns:repeat(4,1fr)">${[['month','Mois'],['year','Année'],['global','Global'],['all','Total']].map(([m,l])=>`<button class="${V.mode===m?'on':''}" data-act="mode" data-m="${m}">${l}</button>`).join('')}</div>`}
+  <div class="seg" style="grid-template-columns:repeat(5,1fr)" id="tabs">${[['month','Mois'],['year','Année'],['global','Global'],['all','Total'],['clients','Clients']].map(([m,l])=>`<button class="${V.mode===m?'on':''}" data-act="mode" data-m="${m}">${l}</button>`).join('')}</div>`}
+function clList(){const q=norm(V.q||'');let ps=persons().sort((a,b)=>a.label.localeCompare(b.label,'fr',{sensitivity:'base'}));
+  if(V.cf==='open')ps=ps.filter(p=>p.rem>0);if(q)ps=ps.filter(p=>norm(p.label).includes(q));
+  if(!ps.length)return '<div class="empty">Aucun client</div>';
+  let out='',L='';ps.forEach(p=>{const l=(p.label[0]||'#').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(l!==L){L=l;out+=`<div class="al">${esc(l)}</div>`}
+    const by=Object.entries(p.by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+eur(v)).join(' · ');
+    out+=`<button class="row" data-act="cl" data-k="${esc(p.k)}"><span class="av" style="background:var(--cx);color:#fff">${esc((p.label[0]||'?').toUpperCase())}</span>
+      <span style="min-width:0"><div class="n">${esc(p.label)}${p.pct?`<span class="ptag">${p.pct} % payout</span>`:''}</div><div class="s">${esc(by)}${p.rem?` · <b style="color:var(--ink)">reste ${eur(p.rem)}${p.due?' le '+fdate({date:p.due}):''}</b>`:''}</div></span><span class="v">${eur(p.total)}</span></button>`});return out}
+function renderClients(){const ps=persons(),rem=ps.reduce((a,p)=>a+p.rem,0),nopen=ps.filter(p=>p.rem>0).length;
+  document.getElementById('app').innerHTML=head()+`
+  <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Clients</span><b>${ps.length}</b></div><div class="stat"><span>Encaissé</span><b>${eurK(sum(S.tx.filter(t=>!t.agg)))}</b></div><div class="stat"><span>Reste à payer</span><b>${eurK(rem)}</b><i>${nopen} client${nopen>1?'s':''}</i></div></div>
+  <input class="csearch" id="c-q" placeholder="Rechercher un client" value="${esc(V.q||'')}" autocomplete="off" autocapitalize="off">
+  <div class="seg" style="margin-top:10px;grid-template-columns:1fr 1fr"><button class="${V.cf!=='open'?'on':''}" data-act="cf" data-f="all">Tous (A–Z)</button><button class="${V.cf==='open'?'on':''}" data-act="cf" data-f="open">Reste à payer</button></div>
+  <div class="card" style="padding:4px 14px 10px" id="cl-list">${clList()}</div>
+  <p class="hint" style="margin:10px 4px 90px">Un client = une personne, tous ses paiements (mentorat, affiliation…) additionnés. Touche un client pour voir le détail, régler son % de payout ou le fusionner avec un autre.</p>
+  <div class="dock"><button class="fab" data-act="add">${ICON.plus}Ajouter une vente</button></div>`}
+function sheetClient(k){const p=persons().find(x=>x.k===k);if(!p)return;const others=persons().filter(x=>x.k!==k).sort((a,b)=>a.label.localeCompare(b.label,'fr',{sensitivity:'base'}));
+  layer(`<div class="grab"></div><h3>${esc(p.label)}</h3>
+   <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>Total payé</span><b>${eur(p.total)}</b></div><div class="stat"><span>Reste à payer</span><b>${p.rem?eur(p.rem):'—'}</b>${p.due?`<i>le ${fdate({date:p.due})}</i>`:''}</div></div>
+   <div class="grp" style="margin-top:12px">${p.tx.slice().reverse().map(t=>`<button class="row" data-act="edit" data-id="${t.id}" style="padding:10px 14px"><span style="min-width:0"><div class="n">${esc(t.source)}${t.total&&t.total>t.amount?` · prix ${eur(t.total)}`:''}</div><div class="s">${fdate(t)}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join('')}</div>
+   <div class="grp" style="margin-top:12px"><div class="fld"><label style="width:auto">% de payout reversé</label><input id="c-pct" inputmode="decimal" placeholder="Ex. 10" value="${p.pct||''}"></div></div>
+   <button class="btn p" data-act="clpct" data-k="${esc(k)}">Enregistrer le %</button>
+   ${others.length?`<div class="grp" style="margin-top:12px"><div class="fld"><label style="width:auto">Fusionner avec</label><select id="c-merge" style="flex:1;border:0;background:transparent;color:var(--ink);font:16px inherit;text-align:right"><option value="">Choisir…</option>${others.map(o=>`<option value="${esc(o.k)}">${esc(o.label)}</option>`).join('')}</select></div></div>
+   <button class="btn s" data-act="clmerge" data-k="${esc(k)}">Fusionner : même personne</button>`:''}
+   ${p.tx.some(t=>t.p)?`<button class="btn s" data-act="clsplit" data-k="${esc(k)}">Séparer les paiements fusionnés</button>`:''}
+   <button class="btn s" data-act="close">Fermer</button>`)}
 function renderGlobal(){
   const n=V.gr||6,bt={};S.tx.forEach(t=>{const k=t.date.slice(0,7);bt[k]=(bt[k]||0)+t.amount});
   const nw=new Date(),ks=[];for(let i=n;i>=0;i--){const d=new Date(nw.getFullYear(),nw.getMonth()-i,1);ks.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
@@ -296,6 +338,7 @@ function renderGlobal(){
   <div class="dock"><button class="fab" data-act="add">${ICON.plus}Ajouter une vente</button></div>`}
 function render(){
   if(V.mode==='global')return renderGlobal();
+  if(V.mode==='clients')return renderClients();
   const list=S.tx.filter(t=>inP(t)),sales=list.filter(t=>!t.agg),ment=sales.filter(t=>t.source==='Mentorat'),incomp=new Set(S.tx.filter(t=>/jamais compl/i.test(t.note||'')).map(t=>t.g||t.id)),ngroups=new Set(ment.map(t=>t.g||t.id)).size,gcount=(()=>{const c={};S.tx.forEach(t=>{if(!t.agg){const k=t.g||t.id;c[k]=(c[k]||0)+1}});return c})(),aggSum=sum(list.filter(t=>t.agg)),tot=sum(list),pp=prevP(),prevTot=pp?sum(S.tx.filter(t=>inP(t,pp))):0;
   const colors=srcColors();
   const title=V.mode==='month'?`${MONTHS[V.m]} ${V.y}`:V.mode==='year'?`Année ${V.y}`:'Depuis le début';
@@ -322,7 +365,7 @@ function render(){
   let slices=bySrc.slice(0,7);const rest=bySrc.slice(7);
   if(rest.length)slices.push({k:'Autres',label:'Autres',total:sum(rest.flatMap(()=>[])) + rest.reduce((a,x)=>a+x.total,0),n:0});
   // clients
-  const byCl=groupBy(sales.filter(t=>t.source!=='Affiliation'),t=>t.g||t.id,t=>t.client.trim());const nameCt={};byCl.forEach(c=>{const k=c.label.toLowerCase();nameCt[k]=(nameCt[k]||0)+1});
+  const byCl=groupBy(sales.filter(t=>t.source!=='Affiliation'),t=>pk(t),t=>t.client.trim());const nameCt={};byCl.forEach(c=>{const k=c.label.toLowerCase();nameCt[k]=(nameCt[k]||0)+1});
   const clMax=byCl[0]?.total||1;
   const shown=V.allClients?byCl.slice(0,25):byCl.slice(0,5);
   // stats
@@ -381,23 +424,40 @@ function gcount0(t){const k=t.g||t.id;return S.tx.filter(x=>(x.g||x.id)===k).len
 function sheetAdd(id){
   const t=id?S.tx.find(x=>x.id===id):null;
   const cur=t?t.source:'Mentorat';const opts=['Mentorat','Affiliation','Autre'];if(!opts.includes(cur))opts.push(cur);
-  const clients=[...new Set(S.tx.map(x=>x.client))].sort();
+  const clients=[...new Set(S.tx.map(x=>x.client))].sort();const multi=!!(t&&t.total&&t.total>0&&cur==='Mentorat');
   layer(`<div class="grab"></div><h3>${t?'Modifier la vente':'Nouvelle vente'}</h3>
    <div class="seg" id="src-seg" style="grid-template-columns:repeat(${opts.length},1fr);margin-bottom:6px">${opts.map(o=>`<button class="${o===cur?'on':''}" data-act="src" data-s="${esc(o)}">${esc(o)}</button>`).join('')}</div>
    <input type="hidden" id="f-src" value="${esc(cur)}">
+   <div id="pay-box" style="${cur==='Mentorat'?'':'display:none'}">
+    <div class="seg" id="pay-seg" style="grid-template-columns:1fr 1fr;margin:4px 0 2px"><button class="${multi?'':'on'}" data-act="paym" data-m="full">Paiement complet</button><button class="${multi?'on':''}" data-act="paym" data-m="multi">En plusieurs fois</button></div>
+    <input type="hidden" id="f-pm" value="${multi?'multi':'full'}"><input type="hidden" id="f-g" value="${t?'':''}"><input type="hidden" id="f-prior" value="0">
+   </div>
+   <div id="amt-lbl" style="text-align:center;color:var(--ink2);font-size:13px;margin-top:8px">${multi?'Payé aujourd\'hui':'Montant'}</div>
    <input class="amt" id="f-amt" inputmode="decimal" placeholder="0 €" value="${t?t.amount:''}" autocomplete="off">
+   <div id="multi-box" style="${multi?'':'display:none'}">
+    <div class="grp"><div class="fld"><label>Prix total</label><input id="f-tot" inputmode="decimal" placeholder="Ex. 3000" value="${t&&t.total?t.total:''}" autocomplete="off"></div>
+     <div class="fld"><label>Reste le</label><input id="f-due" type="date" value="${t&&t.due?t.due:''}"></div></div>
+    <div class="chips" style="margin-top:8px">${[2,3,4].map(n=>`<button data-act="nfois" data-n="${n}">${n} fois</button>`).join('')}</div>
+    <p class="hint" id="rest-hint" style="margin:6px 4px"></p>
+   </div>
+   <div id="link-box"></div>
    <div class="grp">
     <div class="fld"><label>Client</label><input id="f-cl" list="dl-cl" placeholder="Ex. Pierre" value="${esc(t?.client||'')}" autocomplete="off"></div>
     <div class="fld"><label>${t&&t.nd?'Mois':'Date'}</label>${t&&t.nd?`<input id="f-date" type="month" value="${t.date.slice(0,7)}">`:`<input id="f-date" type="date" value="${t?.date||todayStr()}">`}</div>
     <div class="fld"><label>Note</label><input id="f-note" placeholder="Facultatif" value="${esc(t?.note||'')}"></div>
    </div>
    <datalist id="dl-cl">${clients.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
-   <button class="btn p" data-act="save" data-id="${t?t.id:''}">Enregistrer</button>
+   <button class="btn p" id="save-btn" data-act="save" data-id="${t?t.id:''}">Enregistrer</button>
    ${t&&gcount0(t)>1?`<button class="btn s" data-act="split" data-id="${t.id}">Ce n'est pas la même personne que les autres paiements</button>`:''}
    ${t?`<button class="btn d" data-act="del" data-id="${t.id}">Supprimer</button>`:''}
    <button class="btn s" data-act="close">Annuler</button>`);
-  if(!t)setTimeout(()=>document.getElementById('f-amt')?.focus(),60);
+  if(!t)setTimeout(()=>document.getElementById('f-amt')?.focus(),60);else updRest();
 }
+function updRest(){const h=document.getElementById('rest-hint');if(!h)return;const tot=parseAmt(document.getElementById('f-tot').value),amt=parseAmt(document.getElementById('f-amt').value)||0,prior=+document.getElementById('f-prior').value||0;
+  if(!tot){h.textContent='Indique le prix total pour voir ce qu\'il reste.';return}const r=tot-amt-prior;h.textContent=r>0?'Reste à payer après ce paiement : '+eur(r):'Paiement complet.'}
+function refreshLink(){const b=document.getElementById('link-box');if(!b)return;const q=norm(document.getElementById('f-cl').value),id=document.getElementById('save-btn')?.dataset.id;if(!q||id){b.innerHTML='';return}
+  const m=openGroups().filter(x=>norm(x.name).includes(q)||q.includes(norm(x.name)));
+  b.innerHTML=m.slice(0,3).map(x=>`<button class="btn s" style="margin-top:8px" data-act="link" data-g="${esc(x.g)}">↳ Suite du paiement de ${esc(x.name)} · reste ${eur(x.rem)}</button>`).join('')}
 function sheetSettings(){
   layer(`<div class="grab"></div><h3>Réglages</h3>
    <div class="grp"><div class="fld"><label style="width:auto;color:var(--ink)">${S.tx.length} ventes enregistrées</label></div></div>
@@ -484,6 +544,19 @@ function importText(name,text){
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
   if(a==='ovclose'){if(e.target===el)closeLayer();return}
+  if(a==='paym'){const m=el.dataset.m;document.getElementById('f-pm').value=m;document.querySelectorAll('#pay-seg button').forEach(b=>b.classList.toggle('on',b===el));document.getElementById('multi-box').style.display=m==='multi'?'':'none';document.getElementById('amt-lbl').textContent=m==='multi'?"Payé aujourd'hui":'Montant';updRest();return}
+  if(a==='nfois'){const tot=parseAmt(document.getElementById('f-tot').value);if(!tot){document.getElementById('f-tot').focus();return}document.getElementById('f-amt').value=Math.round(tot/(+el.dataset.n));updRest();return}
+  if(a==='link'){const x=openGroups().find(o=>o.g===el.dataset.g);if(!x)return;document.getElementById('f-g').value=x.g;document.getElementById('f-prior').value=x.paid;document.getElementById('f-pm').value='multi';
+    document.querySelectorAll('#pay-seg button').forEach(b=>b.classList.toggle('on',b.dataset.m==='multi'));document.getElementById('multi-box').style.display='';document.getElementById('amt-lbl').textContent="Payé aujourd'hui";
+    document.getElementById('f-tot').value=x.tot;document.getElementById('f-amt').value=x.rem;document.getElementById('f-cl').value=x.name;
+    document.querySelectorAll('#src-seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===x.source));document.getElementById('f-src').value=x.source;
+    document.getElementById('link-box').innerHTML='<p class="hint" style="margin:8px 4px">Ce paiement s\'ajoute à celui de '+esc(x.name)+' (déjà payé : '+eur(x.paid)+').</p>';updRest();return}
+  if(a==='cl')return sheetClient(el.dataset.k);
+  if(a==='cf'){V.cf=el.dataset.f;render();return}
+  if(a==='clpct'){const v=parseFloat(document.getElementById('c-pct').value.replace(',','.'));setCl(el.dataset.k,{pct:v>0?v:0});closeLayer();render();return}
+  if(a==='clmerge'){const tk=document.getElementById('c-merge').value;if(!tk)return;const p=persons().find(x=>x.k===el.dataset.k),tg=persons().find(x=>x.k===tk);
+    if(p&&tg){p.tx.forEach(t=>{t.p=tk});if(S.cl&&S.cl[p.k]&&S.cl[p.k].pct&&!(S.cl[tk]&&S.cl[tk].pct)){S.cl[tk]=Object.assign({},S.cl[p.k],{u:Date.now()})}save()}closeLayer();render();return}
+  if(a==='clsplit'){const p=persons().find(x=>x.k===el.dataset.k);if(p){p.tx.forEach(t=>{delete t.p});save()}closeLayer();render();return}
   if(a==='lockon'){const h=document.getElementById('lk-st');
     if(LOCK){LOCK=null;try{localStorage.removeItem('compta.lock')}catch(e){}closeLayer();render();return}
     if(!window.PublicKeyCredential){if(h)h.textContent='Face ID n\'est pas disponible dans cette app sur cet appareil.';return}
@@ -506,13 +579,16 @@ document.addEventListener('click',e=>{
   else if(a==='edit')return sheetAdd(el.dataset.id);
   else if(a==='settings')return sheetSettings();
   else if(a==='close')return closeLayer();
-  else if(a==='src'){document.getElementById('f-src').value=el.dataset.s;document.querySelectorAll('#src-seg button').forEach(b=>b.classList.toggle('on',b===el));return}
+  else if(a==='src'){document.getElementById('f-src').value=el.dataset.s;{const pb=document.getElementById('pay-box');if(pb)pb.style.display=el.dataset.s==='Mentorat'?'':'none';if(el.dataset.s!=='Mentorat'){document.getElementById('f-pm').value='full';document.getElementById('multi-box').style.display='none';document.getElementById('amt-lbl').textContent='Montant'}}document.querySelectorAll('#src-seg button').forEach(b=>b.classList.toggle('on',b===el));return}
   else if(a==='cleardemo'){if(confirm('Supprimer les données de démonstration ?')){S={tx:[],demo:false};save()}}
   else if(a==='save'){
     const amount=parseAmt(document.getElementById('f-amt').value);if(amount===null||amount<=0){document.getElementById('f-amt').focus();return}
     const rec={date:(v=>v.length===7?v+'-01':v)(document.getElementById('f-date').value||todayStr()),client:document.getElementById('f-cl').value.trim()||'—',source:document.getElementById('f-src').value.trim()||'Autre',amount,note:document.getElementById('f-note').value.trim()};
     {const ex0=el.dataset.id&&S.tx.find(x=>x.id===el.dataset.id);rec.nd=ex0&&ex0.nd?1:0}
-    if(el.dataset.id)Object.assign(S.tx.find(x=>x.id===el.dataset.id),rec);else S.tx.push({id:uid(),...rec});
+    const multi=document.getElementById('f-pm').value==='multi'&&rec.source==='Mentorat',tot=parseAmt(document.getElementById('f-tot').value)||0,gl=document.getElementById('f-g').value;
+    rec.total=multi&&tot>0?tot:0;rec.due=multi&&rec.total?(document.getElementById('f-due').value||''):'';
+    let tx;if(el.dataset.id){tx=S.tx.find(x=>x.id===el.dataset.id);Object.assign(tx,rec)}else{tx={id:uid(),...rec};if(gl)tx.g=gl;S.tx.push(tx)}
+    if(multi&&rec.total){const g=tx.g||tx.id;S.tx.forEach(x=>{if((x.g||x.id)===g)x.total=rec.total})}
     save();closeLayer();const[y,m]=[+rec.date.slice(0,4),+rec.date.slice(5,7)-1];if(V.mode!=='all'&&(V.y!==y||(V.mode==='month'&&V.m!==m))){V.y=y;V.m=m}}
   else if(a==='split'){const t=S.tx.find(x=>x.id===el.dataset.id);if(t){t.g=t.id;save()}closeLayer()}
   else if(a==='del'){if(confirm('Supprimer cette vente ?')){S.tx=S.tx.filter(x=>x.id!==el.dataset.id);save();closeLayer()}else return}
