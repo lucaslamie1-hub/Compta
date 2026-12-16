@@ -160,7 +160,7 @@ document.getElementById('lk-btn').addEventListener('click',lockAsk);
 if(LOCK){lockShow();lockAsk()}
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 4';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -417,7 +417,7 @@ function sheetSettings(){
    <p class="hint"><b>Import CSV</b> (export de ta base Notion par exemple) : colonnes reconnues → <i>Date</i>, <i>Client</i> (ou Nom), <i>Source</i> (ou Type, Catégorie), <i>Montant</i> (ou Prix). Les ventes sont ajoutées à celles déjà présentes.</p>
    <p class="hint">Point vert en haut = synchronisé avec tes autres appareils. Hors connexion, les ventes restent sur l'appareil et se synchronisent au retour.</p>
    <button class="btn d" data-act="wipe">Tout effacer</button>
-   <button class="btn s" data-act="close">Fermer</button>`);
+   <button class="btn s" data-act="close">Fermer</button><p class="hint" style="text-align:center">Version ${VERSION}</p>`);
 }
 function sheetRestore(){
   layer(`<div class="grab"></div><h3>Restaurer une sauvegarde</h3>
@@ -542,7 +542,7 @@ document.addEventListener('pointerover',e=>{const c=e.target.closest('.col');con
   const h=c.querySelector('.b').getBoundingClientRect().height;
   tip.style.left=x+'px';tip.style.top=Math.max(40,(r.bottom-ch.top)-22-h-6)+'px';tip.style.opacity=1});
 render();initSync();refreshFX();ghSync(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFX()});
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!document.getElementById('layer').innerHTML)location.reload();had=true})}
 </script>
 </body>
 </html>
