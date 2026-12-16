@@ -165,7 +165,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 5';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 6';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -309,6 +309,11 @@ function renderClients(){const ps=persons(),rem=ps.reduce((a,p)=>a+p.rem,0),nope
 function sheetClient(k){const p=persons().find(x=>x.k===k);if(!p)return;const others=persons().filter(x=>x.k!==k).sort((a,b)=>a.label.localeCompare(b.label,'fr',{sensitivity:'base'}));
   layer(`<div class="grab"></div><h3>${esc(p.label)}</h3>
    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>Total payé</span><b>${eur(p.total)}</b></div><div class="stat"><span>Reste à payer</span><b>${p.rem?eur(p.rem):'—'}</b>${p.due?`<i>le ${fdate({date:p.due})}</i>`:''}</div></div>
+   ${(()=>{const gs={};p.tx.filter(t=>t.source==='Mentorat').forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});
+     return Object.entries(gs).map(([g,l])=>{const i=grpInfo(l);return `<div class="card" style="padding:14px;margin-top:12px"><div style="display:flex;justify-content:space-between;font-weight:600"><span>Mentorat · ${fdate(l[0])}</span><span>payé ${eur(i.paid)}</span></div>
+       <div class="grp" style="margin-top:10px"><div class="fld"><label>Total à payer</label><input data-gt="${esc(g)}" inputmode="decimal" placeholder="Ex. 5000" value="${i.tot||''}"></div><div class="fld"><label>Reste le</label><input data-gd="${esc(g)}" type="date" value="${i.due||''}"></div></div>
+       <p class="hint" style="margin:8px 2px">${i.tot?(i.rem?'Reste à payer : '+eur(i.rem):'Paiement complet.'):'Pas de total renseigné : ajoute-le pour suivre le reste.'}</p>
+       <div style="display:flex;gap:8px"><button class="btn s" style="margin:0" data-act="grpsave" data-g="${esc(g)}">Enregistrer</button><button class="btn p" style="margin:0" data-act="gpay" data-g="${esc(g)}">+ Paiement</button></div></div>`}).join('')})()}
    <div class="grp" style="margin-top:12px">${p.tx.slice().reverse().map(t=>`<button class="row" data-act="edit" data-id="${t.id}" style="padding:10px 14px"><span style="min-width:0"><div class="n">${esc(t.source)}${t.total&&t.total>t.amount?` · prix ${eur(t.total)}`:''}</div><div class="s">${fdate(t)}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join('')}</div>
    <div class="grp" style="margin-top:12px"><div class="fld"><label style="width:auto">% de payout reversé</label><input id="c-pct" inputmode="decimal" placeholder="Ex. 10" value="${p.pct||''}"></div></div>
    <button class="btn p" data-act="clpct" data-k="${esc(k)}">Enregistrer le %</button>
@@ -435,9 +440,8 @@ function sheetAdd(id){
    <div id="amt-lbl" style="text-align:center;color:var(--ink2);font-size:13px;margin-top:8px">${multi?'Payé aujourd\'hui':'Montant'}</div>
    <input class="amt" id="f-amt" inputmode="decimal" placeholder="0 €" value="${t?t.amount:''}" autocomplete="off">
    <div id="multi-box" style="${multi?'':'display:none'}">
-    <div class="grp"><div class="fld"><label>Prix total</label><input id="f-tot" inputmode="decimal" placeholder="Ex. 3000" value="${t&&t.total?t.total:''}" autocomplete="off"></div>
+    <div class="grp"><div class="fld"><label>Total à payer</label><input id="f-tot" inputmode="decimal" placeholder="Ex. 5000" value="${t&&t.total?t.total:''}" autocomplete="off"></div>
      <div class="fld"><label>Reste le</label><input id="f-due" type="date" value="${t&&t.due?t.due:''}"></div></div>
-    <div class="chips" style="margin-top:8px">${[2,3,4].map(n=>`<button data-act="nfois" data-n="${n}">${n} fois</button>`).join('')}</div>
     <p class="hint" id="rest-hint" style="margin:6px 4px"></p>
    </div>
    <div id="link-box"></div>
@@ -453,8 +457,15 @@ function sheetAdd(id){
    <button class="btn s" data-act="close">Annuler</button>`);
   if(!t)setTimeout(()=>document.getElementById('f-amt')?.focus(),60);else updRest();
 }
+function linkGroup(g){const l=S.tx.filter(x=>(x.g||x.id)===g);if(!l.length)return;const i=grpInfo(l),x={g,name:l[0].client,source:l[0].source,paid:i.paid,tot:i.tot,rem:i.rem};
+  document.getElementById('f-g').value=x.g;document.getElementById('f-prior').value=x.paid;document.getElementById('f-pm').value='multi';
+  document.querySelectorAll('#pay-seg button').forEach(b=>b.classList.toggle('on',b.dataset.m==='multi'));document.getElementById('multi-box').style.display='';document.getElementById('amt-lbl').textContent="Payé aujourd'hui";
+  document.getElementById('f-tot').value=x.tot||'';document.getElementById('f-amt').value=x.rem||'';document.getElementById('f-cl').value=x.name;
+  document.querySelectorAll('#src-seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===x.source));document.getElementById('f-src').value=x.source;
+  const pb=document.getElementById('pay-box');if(pb)pb.style.display=x.source==='Mentorat'?'':'none';
+  document.getElementById('link-box').innerHTML='<p class="hint" style="margin:8px 4px">Ce paiement s\'ajoute à celui de '+esc(x.name)+' (déjà payé : '+eur(x.paid)+').</p>';updRest()}
 function updRest(){const h=document.getElementById('rest-hint');if(!h)return;const tot=parseAmt(document.getElementById('f-tot').value),amt=parseAmt(document.getElementById('f-amt').value)||0,prior=+document.getElementById('f-prior').value||0;
-  if(!tot){h.textContent='Indique le prix total pour voir ce qu\'il reste.';return}const r=tot-amt-prior;h.textContent=r>0?'Reste à payer après ce paiement : '+eur(r):'Paiement complet.'}
+  if(!tot){h.textContent='Indique le total à payer pour voir ce qu\'il reste.';return}const r=tot-amt-prior;h.textContent=r>0?'Reste à payer après ce paiement : '+eur(r):'Paiement complet.'}
 function refreshLink(){const b=document.getElementById('link-box');if(!b)return;const q=norm(document.getElementById('f-cl').value),id=document.getElementById('save-btn')?.dataset.id;if(!q||id){b.innerHTML='';return}
   const m=openGroups().filter(x=>norm(x.name).includes(q)||q.includes(norm(x.name)));
   b.innerHTML=m.slice(0,3).map(x=>`<button class="btn s" style="margin-top:8px" data-act="link" data-g="${esc(x.g)}">↳ Suite du paiement de ${esc(x.name)} · reste ${eur(x.rem)}</button>`).join('')}
@@ -546,7 +557,11 @@ document.addEventListener('click',e=>{
   if(a==='ovclose'){if(e.target===el)closeLayer();return}
   if(a==='paym'){const m=el.dataset.m;document.getElementById('f-pm').value=m;document.querySelectorAll('#pay-seg button').forEach(b=>b.classList.toggle('on',b===el));document.getElementById('multi-box').style.display=m==='multi'?'':'none';document.getElementById('amt-lbl').textContent=m==='multi'?"Payé aujourd'hui":'Montant';updRest();return}
   if(a==='nfois'){const tot=parseAmt(document.getElementById('f-tot').value);if(!tot){document.getElementById('f-tot').focus();return}document.getElementById('f-amt').value=Math.round(tot/(+el.dataset.n));updRest();return}
-  if(a==='link'){const x=openGroups().find(o=>o.g===el.dataset.g);if(!x)return;document.getElementById('f-g').value=x.g;document.getElementById('f-prior').value=x.paid;document.getElementById('f-pm').value='multi';
+  if(a==='link'){linkGroup(el.dataset.g);return}
+  if(a==='gpay'){sheetAdd();linkGroup(el.dataset.g);return}
+  if(a==='grpsave'){const g=el.dataset.g,tot=parseAmt(document.querySelector('[data-gt="'+g+'"]').value)||0,due=document.querySelector('[data-gd="'+g+'"]').value||'';
+    S.tx.forEach(x=>{if((x.g||x.id)===g){x.total=tot;x.due=tot?due:''}});save();closeLayer();render();return}
+  if(a==='__link'){const x=null;if(!x)return;document.getElementById('f-g').value=x.g;document.getElementById('f-prior').value=x.paid;document.getElementById('f-pm').value='multi';
     document.querySelectorAll('#pay-seg button').forEach(b=>b.classList.toggle('on',b.dataset.m==='multi'));document.getElementById('multi-box').style.display='';document.getElementById('amt-lbl').textContent="Payé aujourd'hui";
     document.getElementById('f-tot').value=x.tot;document.getElementById('f-amt').value=x.rem;document.getElementById('f-cl').value=x.name;
     document.querySelectorAll('#src-seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===x.source));document.getElementById('f-src').value=x.source;
