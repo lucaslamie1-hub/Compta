@@ -98,7 +98,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .rank{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:9px 0}
 .rank .k{color:var(--ink3);font-weight:650;font-size:14px}
 .rank .m{min-width:0}
-.rank .nm{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.rank .nm{min-width:0;display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
 .rank .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rank .bar{height:6px;border-radius:3px;background:var(--fill);margin-top:7px;overflow:hidden}
 .rank .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
@@ -180,6 +180,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/5);border-radius:26px;background:var(--fill);transition:transform .38s cubic-bezier(.3,.9,.25,1)}
 #app{will-change:auto}
 body[data-cur=AED] .stat b{font-size:17px}body[data-cur=USD] .stat b{font-size:20px}
+select{max-width:100%;min-width:0}
 </style>
 </head>
 <body>
@@ -214,7 +215,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 30';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 31';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -528,7 +529,7 @@ function render(){
   ${V.mode==='month'?(()=>{const g=goalmOf(V.y,V.m);if(!g)return `<div class="card"><h2>Objectif du mois<button data-act="goalm">Définir</button></h2><div class="hint" style="margin:0">Fixe un objectif mensuel pour suivre ta progression.</div></div>`;const ok=tot>=g;
     return `<div class="card"><h2><span>Objectif du mois<span style="text-transform:none;letter-spacing:0;font-weight:600;margin-left:10px;color:${ok?'var(--good)':'var(--ink)'}">${Math.min(999,Math.round(tot/g*100))} %</span></span></h2><div class="bar" style="margin:0;height:10px;border-radius:5px;background:var(--fill);overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100,tot/g*100)}%;border-radius:5px;background:${ok?'var(--c1)':'var(--accent)'}"></i></div><div class="hint" style="margin:10px 0 0">${eur(tot)} sur ${eur(g)}${ok?' / Objectif atteint':` / Reste ${eur(g-tot)}`}</div></div>`})():''}
   ${(()=>{const o=['Mentorat','Crypto','IM','Autre','Affiliation','Bonus'].map(k=>{const l=sales.filter(t=>t.source===k);return {k,n:new Set(l.map(t=>t.g||t.id)).size,v:sum(l)}}).filter(x=>x.n).sort((a,b)=>b.v-a.v);
-    return o.length?`<div class="card"><h2>Par activité</h2>${o.map(x=>`<button class="rank" data-act="act" data-s="${x.k}" style="grid-template-columns:1fr auto 14px;padding:8px 0;width:100%;text-align:left"><div class="nm"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${colors[x.k]||'var(--cx)'};margin-right:8px"></i>${x.k}</span><span style="color:var(--ink2);font-weight:400">${x.n} ${x.k==='Affiliation'?'Paiement':'Personne'}${x.n>1?'s':''}</span></div><b style="color:${tc(colors[x.k])}">${eur(x.v)}</b><span style="color:var(--ink3)">›</span></button>`).join('')}</div>`:''})()}
+    return o.length?`<div class="card"><h2>Par activité</h2>${o.map(x=>`<button class="rank" data-act="act" data-s="${x.k}" style="grid-template-columns:minmax(0,1fr) auto 14px;padding:8px 0;width:100%;text-align:left"><div class="nm"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${colors[x.k]||'var(--cx)'};margin-right:8px"></i>${x.k}</span><span style="color:var(--ink2);font-weight:400">${x.n} ${x.k==='Affiliation'?'Paiement':'Personne'}${x.n>1?'s':''}</span></div><b style="color:${tc(colors[x.k])}">${eur(x.v)}</b><span style="color:var(--ink3)">›</span></button>`).join('')}</div>`:''})()}
   ${V.mode==='all'?yearSplit():''}
   ${V.mode==='year'||V.mode==='all'?(()=>{const ds=S.tx.map(t=>t.date.slice(0,7)).sort();if(!ds.length)return '';const fy=+ds[0].slice(0,4),fm=+ds[0].slice(5)-1,ny=now.getFullYear(),nm=now.getMonth();
     let a,b;if(V.mode==='year'){a=V.y===fy?fm:0;b=V.y===ny?nm:11}else{a=fy*12+fm;b=ny*12+nm}
