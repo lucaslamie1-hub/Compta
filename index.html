@@ -175,7 +175,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 14';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 15';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -308,12 +308,12 @@ function clList(){const q=norm(V.q||'');let ps=persons();const all=sum(S.tx.filt
   if(V.cf==='open')ps=ps.filter(p=>p.rem>0);if(q)ps=ps.filter(p=>norm(p.label).includes(q));
   if(!ps.length)return '<div class="empty">Aucun client</div>';
   let out='',L='',rk=0;ps.forEach(p=>{rk++;const l=(p.label[0]||'#').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(V.cf!=='ltv'&&l!==L){L=l;out+=`<div class="al">${esc(l)}</div>`}
-    const by=Object.entries(p.by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+eur(v)).join(' · ');
+    const by=Object.entries(p.by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+eur(v)).join(' + ');
     out+=`<button class="row" data-act="cl" data-k="${esc(p.k)}"><span class="av" style="background:var(--cx);color:#fff">${V.cf==='ltv'?rk:esc((p.label[0]||'?').toUpperCase())}</span>
-      <span style="min-width:0"><div class="n">${esc(p.label)}${p.pct?`<span class="ptag">${p.pct} % payout</span>`:''}</div><div class="s">${esc(by)}${p.rem?` · <b class="red">reste ${eur(p.rem)}${p.due?' le '+fdate({date:p.due}):''}</b>`:''}</div></span><span class="v">${eur(p.total)}${V.cf==='ltv'&&all?`<div class="s" style="text-align:right;font-weight:400">${(p.total/all*100).toFixed(1).replace('.',',')} %</div>`:''}</span></button>`});return out}
+      <span style="min-width:0"><div class="n">${esc(p.label)}${p.pct?`<span class="ptag">${p.pct} % payout</span>`:''}</div><div class="s">${esc(by)}${p.rem?` · <b class="red">Reste ${eur(p.rem)}${p.due?' le '+fdate({date:p.due}):''}</b>`:''}</div></span><span class="v">${eur(p.total)}${V.cf==='ltv'&&all?`<div class="s" style="text-align:right;font-weight:400">${(p.total/all*100).toFixed(1).replace('.',',')} %</div>`:''}</span></button>`});return out}
 function renderClients(){const ps=persons(),rem=ps.reduce((a,p)=>a+p.rem,0),nopen=ps.filter(p=>p.rem>0).length;
   document.getElementById('app').innerHTML=head()+`
-  <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Clients</span><b>${ps.length}</b></div><div class="stat"><span>LTV moyenne</span><b>${ps.length?eurK(sum(S.tx.filter(t=>!t.agg))/ps.length):'—'}</b><i>par client</i></div><div class="stat"><span>Reste à payer</span><b class="red">${eurK(rem)}</b><i>${nopen} client${nopen>1?'s':''}</i></div></div>
+  <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Clients</span><b>${ps.length}</b></div><div class="stat"><span>LTV moyenne</span><b>${ps.length?eurK(sum(S.tx.filter(t=>!t.agg))/ps.length):'—'}</b><i>Par client</i></div><div class="stat"><span>Reste à payer</span><b class="red">${eurK(rem)}</b><i>${nopen} client${nopen>1?'s':''}</i></div></div>
   <input class="csearch" id="c-q" placeholder="Rechercher un client" value="${esc(V.q||'')}" autocomplete="off" autocapitalize="off">
   <div class="seg" style="margin-top:10px;grid-template-columns:repeat(3,1fr)"><button class="${V.cf!=='open'&&V.cf!=='ltv'?'on':''}" data-act="cf" data-f="az">A–Z</button><button class="${V.cf==='ltv'?'on':''}" data-act="cf" data-f="ltv">Plus rapporté</button><button class="${V.cf==='open'?'on':''}" data-act="cf" data-f="open">Reste à payer</button></div>
   <div class="card" style="padding:4px 14px 10px" id="cl-list">${clList()}</div>
@@ -369,7 +369,7 @@ function forecastHtml(){const og=openGroups();if(!og.length)return `<div class="
   const m={};og.forEach(x=>{const k=x.due?x.due.slice(0,7):'';(m[k]=m[k]||{sum:0,n:[]}).sum+=x.rem;m[k].n.push(x.name+' '+eur(x.rem))});
   const nowK=new Date().getFullYear()+'-'+String(new Date().getMonth()+1).padStart(2,'0');
   const keys=Object.keys(m).sort((a,b)=>a===''?1:b===''?-1:a<b?-1:1),tot=og.reduce((a,x)=>a+x.rem,0);
-  return `<div class="card"><h2>Prévisionnel<span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--ink)">${eur(tot)} en attente</span></h2><div class="mgrid" style="margin-top:0">${keys.map(k=>`<div class="mcard" style="background:var(--bg)"><span>${k?MONTHS[+k.slice(5)-1]+' '+k.slice(0,4):'Sans date'}${k&&k<nowK?' · en retard':''}</span><b class="red">${eur(m[k].sum)}</b><span style="font-size:12px;color:var(--ink2)">${m[k].n.map(esc).join(' · ')}</span></div>`).join('')}</div></div>`}
+  return `<div class="card"><h2>Prévisionnel<span style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--ink)">${eur(tot)} En attente</span></h2><div class="mgrid" style="margin-top:0">${keys.map(k=>`<div class="mcard" style="background:var(--bg)"><span>${k?MONTHS[+k.slice(5)-1]+' '+k.slice(0,4):'Sans date'}${k&&k<nowK?' · en retard':''}</span><b class="red">${eur(m[k].sum)}</b><span style="font-size:12px;color:var(--ink2)">${m[k].n.map(esc).join(' + ')}</span></div>`).join('')}</div></div>`}
 function renderGlobal(){
   const n=V.gr||6,bt={};S.tx.forEach(t=>{const k=t.date.slice(0,7);bt[k]=(bt[k]||0)+t.amount});
   const nw=new Date(),ks=[];for(let i=n;i>=0;i--){const d=new Date(nw.getFullYear(),nw.getMonth()-i,1);ks.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
@@ -438,12 +438,12 @@ function render(){
     <div class="big">${eur(tot)}</div>${delta||`<span class="pill" style="background:var(--fill);color:var(--ink2)">${list.length} ligne${list.length>1?'s':''}</span>`}
     ${aggSum?`<div class="hint" style="margin:10px 0 0">dont ${eur(aggSum)} sans détail par client (total repris de Notion)</div>`:''}</div>
   <div class="stats">
-    <div class="stat"><span>Ventes</span><b>${ngroups}</b><i>mentorat</i></div>
-    <div class="stat"><span>Panier moyen</span><b>${ngroups?eurK(sum(ment)/ngroups):'—'}</b><i>mentorat</i></div>
+    <div class="stat"><span>Ventes</span><b>${ngroups}</b><i>Mentorat</i></div>
+    <div class="stat"><span>Panier moyen</span><b>${ngroups?eurK(sum(ment)/ngroups):'—'}</b><i>Mentorat</i></div>
     <div class="stat"><span>${s3[0]}</span><b>${s3[1]}</b><i>${s3[2]}</i></div>
   </div>
   ${(()=>{const o=['Mentorat','Crypto','IM','Autre','Affiliation'].map(k=>{const l=sales.filter(t=>t.source===k);return {k,n:new Set(l.map(t=>t.g||t.id)).size,v:sum(l)}}).filter(x=>x.n);
-    return o.length?`<div class="card"><h2>Par activité</h2>${o.map(x=>`<div class="rank" style="grid-template-columns:1fr auto;padding:6px 0"><div class="nm"><span>${x.k}</span><span style="color:var(--ink2);font-weight:400">${x.n} ${x.k==='Affiliation'?'paiement':'personne'}${x.n>1?'s':''}</span></div><b>${eur(x.v)}</b></div>`).join('')}</div>`:''})()}
+    return o.length?`<div class="card"><h2>Par activité</h2>${o.map(x=>`<div class="rank" style="grid-template-columns:1fr auto;padding:6px 0"><div class="nm"><span>${x.k}</span><span style="color:var(--ink2);font-weight:400">${x.n} ${x.k==='Affiliation'?'Paiement':'Personne'}${x.n>1?'s':''}</span></div><b>${eur(x.v)}</b></div>`).join('')}</div>`:''})()}
   ${V.mode==='month'?forecastHtml():''}
   ${V.mode==='year'||V.mode==='all'?(()=>{const ds=S.tx.map(t=>t.date.slice(0,7)).sort();if(!ds.length)return '';const fy=+ds[0].slice(0,4),fm=+ds[0].slice(5)-1,ny=now.getFullYear(),nm=now.getMonth();
     let a,b;if(V.mode==='year'){a=V.y===fy?fm:0;b=V.y===ny?nm:11}else{a=fy*12+fm;b=ny*12+nm}
@@ -453,7 +453,7 @@ function render(){
   ${V.mode==='year'?(()=>{const q=[0,1,2,3].map(i=>sum(list.filter(t=>Math.floor((+t.date.slice(5,7)-1)/3)===i)));const g=goalOf(V.y);
     return (g?`<div class="card"><h2>Objectif ${eurK(g)}<span style="text-transform:none;letter-spacing:0;font-weight:600;color:${tot>=g?'var(--good)':'var(--ink2)'}">${Math.min(999,Math.round(tot/g*100))} %</span><button data-act="goal">Modifier</button></h2>
     <div class="rank" style="grid-template-columns:1fr;padding:0"><div class="bar" style="margin:0;height:10px;border-radius:5px"><i style="width:${Math.min(100,tot/g*100)}%;border-radius:5px;background:${tot>=g?'var(--c1)':'var(--accent)'}"></i></div></div>
-    <div class="hint" style="margin:10px 0 0">${eur(tot)} sur ${eur(g)}${tot>=g?' · objectif atteint':` · reste ${eur(g-tot)}`}</div></div>`:`<div class="card"><h2>Objectif de ${V.y}<button data-act="goal">Définir</button></h2><div class="hint" style="margin:0">Fixe un objectif de revenus pour suivre ta progression.</div></div>`)+
+    <div class="hint" style="margin:10px 0 0">${eur(tot)} sur ${eur(g)}${tot>=g?' · Objectif atteint':` · Reste ${eur(g-tot)}`}</div></div>`:`<div class="card"><h2>Objectif de ${V.y}<button data-act="goal">Définir</button></h2><div class="hint" style="margin:0">Fixe un objectif de revenus pour suivre ta progression.</div></div>`)+
     `<div class="stats" style="grid-template-columns:repeat(4,1fr);gap:8px">${q.map((v,i)=>`<div class="stat" style="padding:12px 10px"><span>Q${i+1}</span><b style="font-size:15px">${eurK(v)}</b></div>`).join('')}</div>`})():''}
   <div class="card"><h2>${chartTitle}</h2>
     <div class="chart" id="chart"><div class="grid"><span style="top:0"><em>${eurK(nice)}</em></span><span style="top:50%"><em>${eurK(nice/2)}</em></span><span style="top:100%"></span></div>
@@ -461,10 +461,10 @@ function render(){
   <div class="card"><h2>Sources de revenus</h2>
     ${slices.length?`<div class="donut">${donut(slices,tot,colors)}<div class="legend">${slices.map(s=>`<div><i style="background:${colors[s.k]||'var(--cx)'}"></i><span>${esc(s.label)}</span><b>${eurK(s.total)}<small>${Math.round(s.total/tot*100)} %</small></b></div>`).join('')}</div></div>`:'<div class="empty">Aucune vente sur cette période</div>'}</div>
   <div class="card"><h2>Meilleurs clients ${byCl.length>5?`<button data-act="allcl">${V.allClients?'Réduire':'Tout voir'}</button>`:''}</h2>
-    ${shown.length?shown.map((c,i)=>`<div class="rank"><span class="k">${i+1}</span><div class="m"><div class="nm"><span>${esc(c.label)}${nameCt[c.label.toLowerCase()]>1?` · ${MS[+c.date.slice(5,7)-1]} ${c.date.slice(0,4)}`:''}</span><span>${eur(c.total)}</span></div><div class="bar"><i style="width:${c.total/clMax*100}%"></i></div></div><span class="c">${gcount[c.k]>1?'en '+gcount[c.k]+' fois':''}${incomp.has(c.k)?'<br>jamais complété':''}</span></div>`).join(''):'<div class="empty">Aucune vente sur cette période</div>'}</div>
+    ${shown.length?shown.map((c,i)=>`<div class="rank"><span class="k">${i+1}</span><div class="m"><div class="nm"><span>${esc(c.label)}${nameCt[c.label.toLowerCase()]>1?` · ${MS[+c.date.slice(5,7)-1]} ${c.date.slice(0,4)}`:''}</span><span>${eur(c.total)}</span></div><div class="bar"><i style="width:${c.total/clMax*100}%"></i></div></div><span class="c">${gcount[c.k]>1?'En '+gcount[c.k]+' fois':''}${incomp.has(c.k)?'<br>Jamais complété':''}</span></div>`).join(''):'<div class="empty">Aucune vente sur cette période</div>'}</div>
   <div class="card"><h2>Ventes ${txs.length>6?`<button data-act="alltx">${V.allTx?'Réduire':`Tout voir (${txs.length})`}</button>`:''}</h2>
     ${txShown.length?txShown.map(t=>`<button class="row" data-act="edit" data-id="${t.id}"><span class="av" style="background:${colors[t.source]||'var(--cx)'}">${esc((t.client[0]||'?').toUpperCase())}</span>
-      <span style="min-width:0"><div class="n">${esc(t.client)}</div><div class="s">${esc(t.source)}${AC.has(t.id)?' · Acompte':''} · ${fdate(t)}${gcount[t.g||t.id]>1?' · en '+gcount[t.g||t.id]+' fois':''}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join(''):'<div class="empty">Appuie sur « Ajouter une vente » pour commencer</div>'}</div>
+      <span style="min-width:0"><div class="n">${esc(t.client)}</div><div class="s">${esc(t.source)}${AC.has(t.id)?' · Acompte':''} · ${fdate(t)}${gcount[t.g||t.id]>1?' · En '+gcount[t.g||t.id]+' fois':''}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(t.amount)}</span></button>`).join(''):'<div class="empty">Appuie sur « Ajouter une vente » pour commencer</div>'}</div>
   <div class="dock"><button class="fab" data-act="add">${ICON.plus}Ajouter une vente</button></div>`;
 }
 function niceMax(v){const p=Math.pow(10,Math.floor(Math.log10(v)));const n=v/p;return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p}
