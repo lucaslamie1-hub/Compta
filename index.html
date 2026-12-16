@@ -158,7 +158,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .card{border-radius:22px;box-shadow:none}
 .card.hero{background:none;padding:6px 4px 2px;margin-top:4px}
 .hero .lbl{text-transform:none;letter-spacing:0;font-size:15px;font-weight:500}
-.hero .big{font-size:60px;letter-spacing:-.04em;margin:2px 0 6px;white-space:nowrap}
+.hero .big{font-size:60px;letter-spacing:-.025em;word-spacing:-.04em;margin:2px 0 6px;white-space:nowrap}
 .pill{padding:0;background:none!important;font-size:15px}
 .stats{gap:0;background:var(--card);border-radius:22px;padding:16px 0}
 .stat{background:none;box-shadow:none;border-radius:0;padding:0 16px;min-width:0}
@@ -178,6 +178,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .tabs button.on{background:none}
 .ind{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/5);border-radius:26px;background:var(--fill);transition:transform .38s cubic-bezier(.3,.9,.25,1)}
 #app{will-change:auto}
+body[data-cur=AED] .stat b{font-size:17px}body[data-cur=USD] .stat b{font-size:20px}
 </style>
 </head>
 <body>
@@ -212,7 +213,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-16 · 21';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-16 · 23';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -226,7 +227,7 @@ async function refreshFX(){if(FX.d===TODAY())return;
     try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),6000);const j=await (await fetch(u,{signal:ctl.signal})).json();const v=j.rates&&j.rates.USD;
       if(v>0){FX={usd:v,d:TODAY(),auto:1};try{localStorage.setItem('compta.fx',JSON.stringify(FX))}catch(e){}if(typeof render==='function'&&document.getElementById('app')&&!document.getElementById('layer').innerHTML)render();return}}catch(e){}}}
 const RATE=()=>CUR==='USD'?FX.usd:CUR==='AED'?FX.usd*AEDPEG:1;
-const eur=n=>{n=n*RATE();return new Intl.NumberFormat('fr-FR',{style:'currency',currency:CUR,maximumFractionDigits:Math.abs(n)%1&&CUR==='EUR'?2:0}).format(n)};
+const eur=n=>{n=n*RATE();return new Intl.NumberFormat('fr-FR',{style:'currency',currency:CUR,maximumFractionDigits:Math.abs(n)%1&&CUR==='EUR'?2:0}).format(n).replace(/\u202f/g,'\u00a0').replace('$US','$')};
 const eurK=n=>{n=n*RATE();const u=CUR==='EUR'?'€':CUR==='USD'?'$':' AED';return n>=1000?(Math.round(n/100)/10).toString().replace('.',',')+(CUR==='AED'?' k ':' k')+u.trim():Math.round(n)+' '+u.trim()};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -348,7 +349,8 @@ function setDock(){let h=document.getElementById('dockhost');
   const i=Math.max(0,TABS.findIndex(t=>t[0]===V.mode));h.querySelector('.ind').style.transform=`translateX(${i*100}%)`;
   h.querySelectorAll('.tabs button').forEach((b,j)=>b.classList.toggle('on',j===i))}
 function dock(){return ''}
-function head(){setDock();const lt={global:'Global',clients:'Clients',all:'Total'}[V.mode];return `
+const bigSz=t=>t.length<=9?60:t.length<=11?50:t.length<=13?42:36;
+function head(){document.body.dataset.cur=CUR;setDock();const lt={global:'Global',clients:'Clients',all:'Total'}[V.mode];return `
   <div class="top"><div class="cur">${[['EUR','€'],['AED','AED'],['USD','$']].map(([c,l])=>`<button class="${CUR===c?'on':''}" data-act="cur" data-c="${c}">${l}</button>`).join('')}</div><div style="display:flex;gap:12px;align-items:center"><span id="syncdot" style="width:9px;height:9px;border-radius:50%;background:${syncOK()?'#34C759':GH&&ghState==='err'?'#FF3B30':'var(--ink3)'}" title="${syncOK()?'Synchronisé':'Local'}"></span><button class="icon-btn" data-act="settings" aria-label="Réglages">${ICON.gear}</button></div></div>
   ${S.demo?`<div class="banner"><span>Données de démonstration</span><button data-act="cleardemo">Repartir de zéro</button></div>`:''}
   ${lt?`<div class="lt">${lt}</div>`:''}`}
@@ -449,7 +451,7 @@ function renderGlobal(){
   const bars=cur.map((k,i)=>{const v=vals[i],h=v/nice*100;return `<div class="bcol" title="${MONTHS[+k.slice(5)-1]} · ${eur(v)}"><i style="height:${h}%"></i><em>${MS[+k.slice(5)-1].replace('.','')[0].toUpperCase()}</em></div>`}).join('');
   document.getElementById('app').innerHTML=head()+`
   <div class="seg" style="margin-top:12px">${[3,6,12].map(x=>`<button class="${n===x?'on':''}" data-act="gr" data-n="${x}">${x} mois</button>`).join('')}</div>
-  <div class="card hero"><div class="lbl">Revenus · ${n} derniers mois</div><div class="big">${eur(tot)}</div>
+  <div class="card hero"><div class="lbl">Revenus · ${n} derniers mois</div><div class="big" style="font-size:${bigSz(eur(tot))}px">${eur(tot)}</div>
    ${dl===null?'':`<span class="pill ${dl>=0?'up':'down'}">${dl>=0?'▲':'▼'} ${Math.abs(dl)} % <small>vs les ${n} mois d'avant</small></span>`}</div>
   <div class="stats" style="grid-template-columns:repeat(2,1fr)"><div class="stat"><span>Moyenne / mois</span><b>${eurK(tot/n)}</b></div><div class="stat"><span>Meilleur mois</span><b>${eurK(bt[best]||0)}</b><i>${MONTHS[+best.slice(5)-1]}</i></div></div>
   ${forecastHtml()}
@@ -501,7 +503,7 @@ function render(){
   document.getElementById('app').innerHTML=head()+`
   ${V.mode==='all'?`<div style="height:14px"></div>`:`<div class="nav"><b>${title}</b><span class="nb"><button data-act="prev" aria-label="Précédent">${ICON.l}</button><button data-act="next" aria-label="Suivant" ${canNext()?'':'disabled'}>${ICON.r}</button></span></div>`}
   <div class="card hero"><div class="lbl">Revenus · ${V.mode==='all'?'depuis le début':V.mode==='year'?V.y:title}</div>
-    <div class="big">${eur(tot)}</div>${delta||`<span class="pill" style="background:var(--fill);color:var(--ink2)">${list.length} ligne${list.length>1?'s':''}</span>`}
+    <div class="big" style="font-size:${bigSz(eur(tot))}px">${eur(tot)}</div>${delta||`<span class="pill" style="background:var(--fill);color:var(--ink2)">${list.length} ligne${list.length>1?'s':''}</span>`}
     ${aggSum?`<div class="hint" style="margin:10px 0 0">dont ${eur(aggSum)} sans détail par client (total repris de Notion)</div>`:''}</div>
   <div class="stats">
     <div class="stat"><span>Ventes</span><b>${ngroups}</b><i>Mentorat</i></div>
