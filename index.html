@@ -226,7 +226,7 @@ window.addEventListener('pagehide',()=>{if(lockReq){lockReq.abort();lockReq=null
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-date')updEq();if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 43';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 44';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 let now=new Date();
@@ -234,7 +234,7 @@ const pad=n=>String(n).padStart(2,'0');
 const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
 /* l'application peut rester des jours en mémoire : on remet la date à jour au retour, et on suit le changement de mois */
 function tick(){const n=new Date();if(n.toDateString()===now.toDateString())return;
-  const onCur=V.y===now.getFullYear()&&V.m===now.getMonth();now=n;if(onCur){V.y=n.getFullYear();V.m=n.getMonth()}
+  const y=now.getFullYear(),m=now.getMonth(),onCur=V.y===y&&V.m===m,onDep=V.dy===y&&V.dm===m;now=n;if(onCur){V.y=n.getFullYear();V.m=n.getMonth()}if(onDep){V.dy=n.getFullYear();V.dm=n.getMonth()}
   if(!document.getElementById('layer').innerHTML)render()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});setInterval(tick,60000);
 const AEDPEG=3.6725;let CUR='EUR',FX={usd:1.08,d:''};

@@ -36,6 +36,9 @@ async function xSync(){if(!GH)return;if(xState.busy){xState.again=true;return}xS
   xState.busy=false;if(sig()!==before&&V.mode==='exp'&&!document.getElementById('layer').innerHTML)render();
   if(xState.again){xState.again=false;xSync()}}
 
+/* l'onglet Dépenses a son propre mois, indépendant des autres onglets */
+V.dy=now.getFullYear();V.dm=now.getMonth();
+
 /* ---------- calculs (montants en AED) ---------- */
 /* AED → valeur à passer à eur() : en euros, au taux du mois ; en AED et $, la parité est fixe */
 const xEur=(a,k)=>a/((CUR==='EUR'&&k?usdFor(k):FX.usd)*AEDPEG);
@@ -63,7 +66,7 @@ function xMonth(k){
 
 /* ---------- rendu ---------- */
 function renderExp(){
-  const year=V.xv==='year',y=V.y,m=V.m;
+  const year=V.xv==='year',y=V.dy,m=V.dm;
   const months=year?[...Array(12)].map((_,i)=>xKey(y,i)).filter(k=>k<=xNowKey()&&(k>=X_START||X.spends.list.some(s=>s.date.startsWith(k)))):[xKey(y,m)];
   const ms=months.map(xMonth),inc=ms.reduce((a,o)=>a+o.inc,0),out=ms.reduce((a,o)=>a+xEur(o.out,o.k),0),net=inc-out;
   const spent=ms.flatMap(o=>o.spends),spentT=spent.reduce((a,s)=>a+((xMatch(s.name)||{}).per==='y'?0:xEur(s.amt,s.date.slice(0,7))),0);
@@ -87,8 +90,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   if(a==='mode'&&el.dataset.m==='exp'){xSync();return}
   if(!a.startsWith('x-'))return;
   if(a==='x-view'){V.xv=el.dataset.v;render()}
-  else if(a==='x-prev'||a==='x-next'){const d=a==='x-next'?1:-1;if(V.xv==='year')V.y+=d;else{const t=new Date(V.y,V.m+d,1);V.y=t.getFullYear();V.m=t.getMonth()}render()}
-  else if(a==='x-month'){V.xv='month';V.y=+el.dataset.id.slice(0,4);V.m=+el.dataset.id.slice(5)-1;render();window.scrollTo(0,0)}
+  else if(a==='x-prev'||a==='x-next'){const d=a==='x-next'?1:-1;if(V.xv==='year')V.dy+=d;else{const t=new Date(V.dy,V.dm+d,1);V.dy=t.getFullYear();V.dm=t.getMonth()}render()}
+  else if(a==='x-month'){V.xv='month';V.dy=+el.dataset.id.slice(0,4);V.dm=+el.dataset.id.slice(5)-1;render();window.scrollTo(0,0)}
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)xSync()});
 setInterval(()=>{if(V.mode==='exp'&&!document.hidden)xSync()},30000);
