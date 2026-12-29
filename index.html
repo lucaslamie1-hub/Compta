@@ -219,7 +219,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 37';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 38';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -760,7 +760,8 @@ document.addEventListener('click',e=>{
   if(a==='lockon'){const h=document.getElementById('lk-st');
     if(LOCK){LOCK=null;try{localStorage.removeItem('compta.lock')}catch(e){}closeLayer();render();return}
     if(!window.PublicKeyCredential){if(h)h.textContent='Face ID n\'est pas disponible dans cette app sur cet appareil.';return}
-    lockEnable().then(()=>{closeLayer();render()}).catch(()=>{if(h)h.textContent='Impossible d\'activer le verrouillage sur cet appareil.'});return}
+    if(h)h.textContent='Demande Face ID en cours…';const slow=setTimeout(()=>{if(h)h.textContent='Face ID ne répond pas. Redémarre l\'iPhone, puis réessaie.'},8000);
+    lockEnable().then(()=>{clearTimeout(slow);closeLayer();render()}).catch(e=>{clearTimeout(slow);if(h)h.textContent='Impossible d\'activer le verrouillage ('+((e&&e.name)||'erreur')+').'});return}
   if(a==='ghon'){const repo=document.getElementById('gh-repo').value.trim().replace(/^https?:\/\/github.com\//,'').replace(/\.git$/,''),tok=document.getElementById('gh-tok').value.trim()||(GH?GH.token:'');
     if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!tok){document.getElementById('gh-st').textContent='Renseigne le dépôt (ex. nom/compta-data) et le token.';return}
     GH={repo,token:tok};ghEtag=ghSha=null;ghState='wait';try{localStorage.setItem('compta.gh',JSON.stringify(GH))}catch(e){}
