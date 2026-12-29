@@ -189,6 +189,12 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #app{padding-top:calc(env(safe-area-inset-top) + 22px)}
 .dock{padding-bottom:max(14px,calc(env(safe-area-inset-bottom) - 8px))}
 #app,.dock{zoom:.94}
+/* titre et contenu rapprochés, sans trait */
+.lt,.nav{margin-bottom:0}
+.lt,.nav b{line-height:1}
+.card.hero{margin-top:2px;padding-top:0}
+.hero .lbl{line-height:1.2}
+.lt+.seg,.lt+.stats,.nav+.seg{margin-top:8px!important}
 </style>
 </head>
 <body>
@@ -232,7 +238,7 @@ window.addEventListener('pagehide',()=>{if(lockReq){lockReq.abort();lockReq=null
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-date')updEq();if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 46';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 47';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 let now=new Date();
