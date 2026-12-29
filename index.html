@@ -188,7 +188,7 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <body>
 <div id="app"></div>
 <div id="layer"></div>
-<div id="lock" style="display:none"><div class="lk"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h2>Compta</h2><p id="lk-msg">Verrouillé</p><button class="btn p" id="lk-btn" type="button">Déverrouiller</button></div></div>
+<div id="lock" style="display:none"><div class="lk"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h2>Compta</h2><p id="lk-msg">Touche pour déverrouiller</p><button class="btn p" id="lk-btn" type="button">Déverrouiller</button></div></div>
 <script>
 /* ---------- verrouillage Face ID / Touch ID (WebAuthn) ---------- */
 let LOCK=null,lockHiddenAt=0;
@@ -200,13 +200,19 @@ const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 const lockOK=()=>!!(window.PublicKeyCredential&&navigator.credentials&&!(window.claude&&window.claude.use));
 async function lockEnable(){const c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Compta'},user:{id:rnd(16),name:'compta',displayName:'Compta'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
   LOCK=b64u.enc(c.rawId);localStorage.setItem('compta.lock',LOCK)}
+/* Face ID n'est demandé que sur un appui : lancé tout seul à l'ouverture, l'iPhone peut le laisser en attente sans rien afficher */
+let lockReq=null;
 async function lockAsk(){const m=document.getElementById('lk-msg');
-  try{await navigator.credentials.get({publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64u.dec(LOCK),transports:['internal']}],userVerification:'required',timeout:60000}});
-    document.getElementById('lock').style.display='none';m.textContent='Verrouillé';return true}
-  catch(e){m.textContent='Échec : touche « Déverrouiller » pour réessayer.';return false}}
-function lockShow(){if(!LOCK)return;document.getElementById('lock').style.display='flex';document.getElementById('lk-msg').textContent='Verrouillé'}
-document.getElementById('lk-btn').addEventListener('click',lockAsk);
-if(LOCK){lockShow();lockAsk()}
+  if(lockReq)lockReq.abort();const ac=lockReq=new AbortController();
+  const slow=setTimeout(()=>{if(lockReq===ac)m.textContent='Face ID ne répond pas : ferme l\'application, rouvre-la et réessaie.'},8000);
+  m.textContent='Face ID…';
+  try{await navigator.credentials.get({signal:ac.signal,publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64u.dec(LOCK),transports:['internal']}],userVerification:'required',timeout:60000}});
+    if(lockReq!==ac)return false;lockHiddenAt=0;document.getElementById('lock').style.display='none';return true}
+  catch(e){if(lockReq===ac)m.textContent='Échec ('+((e&&e.name)||'erreur')+') : touche pour réessayer.';return false}
+  finally{clearTimeout(slow);if(lockReq===ac)lockReq=null}}
+function lockShow(){if(!LOCK)return;document.getElementById('lock').style.display='flex';document.getElementById('lk-msg').textContent='Touche pour déverrouiller'}
+document.getElementById('lock').addEventListener('click',lockAsk);
+if(LOCK)lockShow();
 (function(){let y0=0,dy=0,sh=null,drag=false;
   document.addEventListener('touchstart',e=>{sh=e.target.closest&&e.target.closest('.sheet');if(!sh)return;y0=e.touches[0].clientY;dy=0;drag=false},{passive:true});
   document.addEventListener('touchmove',e=>{if(!sh)return;dy=e.touches[0].clientY-y0;
@@ -217,9 +223,9 @@ if(LOCK){lockShow();lockAsk()}
     else{s.style.transition='transform .2s ease-out';s.style.transform=''}};
   document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)})();
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
-document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
+document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){if(lockReq){lockReq.abort();lockReq=null}lockShow()}});
 'use strict';
-const VERSION='2026-12-29 · 38';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 39';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -354,7 +360,7 @@ const canNext=()=>V.mode==='month'?(V.y<now.getFullYear()||V.m<now.getMonth()):V
 const TABS=[['month','Mois'],['year','Année'],['global','Global'],['all','Total'],['clients','Clients'],['exp','Dépenses']];
 function setDock(){let h=document.getElementById('dockhost');
   if(!h){h=document.createElement('div');h.id='dockhost';h.className='dock';h.innerHTML=`<nav class="tabs" id="tabs"><i class="ind"></i>${TABS.map(([m,l])=>`<button data-act="mode" data-m="${m}">${ICON['t_'+m]}<span>${l}</span></button>`).join('')}</nav><button class="fab" data-act="add" aria-label="Ajouter une vente">${ICON.plus}</button>`;document.body.appendChild(h)}
-  const i=Math.max(0,TABS.findIndex(t=>t[0]===V.mode));h.querySelector('.fab').style.display=V.mode==='exp'?'none':'';h.querySelector('.ind').style.transform=`translateX(${i*100}%)`;
+  const i=Math.max(0,TABS.findIndex(t=>t[0]===V.mode));h.querySelector('.fab').style.visibility=V.mode==='exp'?'hidden':'';h.querySelector('.ind').style.transform=`translateX(${i*100}%)`;
   h.querySelectorAll('.tabs button').forEach((b,j)=>b.classList.toggle('on',j===i))}
 function dock(){return ''}
 const bigTxt=t=>t.includes(',')?t:t.replace(/(\d)\u00a0(?=\d)/g,'$1,');
