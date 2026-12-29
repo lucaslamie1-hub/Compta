@@ -226,7 +226,7 @@ window.addEventListener('pagehide',()=>{if(lockReq){lockReq.abort();lockReq=null
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 41';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 42';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -236,7 +236,7 @@ const AEDPEG=3.6725;let CUR='EUR',FX={usd:1.08,d:''};
 try{CUR=localStorage.getItem('compta.cur')||'EUR';const f=JSON.parse(localStorage.getItem('compta.fx'));if(f&&f.usd>0)FX=f}catch(e){}
 const TODAY=()=>new Date().toLocaleDateString('fr-FR');
 async function refreshFX(){if(FX.d===TODAY())return;
-  for(const u of ['https://open.er-api.com/v6/latest/EUR','https://api.frankfurter.app/latest?from=EUR&to=USD']){
+  for(const u of ['https://open.er-api.com/v6/latest/EUR','https://api.frankfurter.dev/v1/latest?from=EUR&to=USD']){
     try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),6000);const j=await (await fetch(u,{signal:ctl.signal})).json();const v=j.rates&&j.rates.USD;
       if(v>0){FX={usd:v,d:TODAY(),auto:1};try{localStorage.setItem('compta.fx',JSON.stringify(FX))}catch(e){}if(typeof render==='function'&&document.getElementById('app')&&!document.getElementById('layer').innerHTML)render();return}}catch(e){}}}
 const RATE=()=>CUR==='USD'?FX.usd:CUR==='AED'?FX.usd*AEDPEG:1;
@@ -254,7 +254,7 @@ async function refreshHFX(){if(hfxBusy)return;hfxBusy=true;let changed=false;
       const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(HFX[k])continue;
       const last=k+'-'+new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
       const ctl=new AbortController();setTimeout(()=>ctl.abort(),8000);
-      const j=await(await fetch('https://api.frankfurter.app/'+last+'?from=EUR&to=USD',{signal:ctl.signal})).json();
+      const j=await(await fetch('https://api.frankfurter.dev/v1/'+last+'?from=EUR&to=USD',{signal:ctl.signal})).json();
       /* refuse une réponse qui ne tombe pas dans le mois demandé */
       if(j.rates&&j.rates.USD>0&&String(j.date).startsWith(k)){HFX[k]={usd:j.rates.USD,d:j.date};changed=true}
     }
