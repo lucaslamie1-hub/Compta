@@ -223,15 +223,20 @@ window.addEventListener('pagehide',()=>{if(lockReq){lockReq.abort();lockReq=null
     if(dy>110){s.style.transition='transform .2s ease-out';s.style.transform='translateY(110%)';setTimeout(closeLayer,190)}
     else{s.style.transition='transform .2s ease-out';s.style.transform=''}};
   document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)})();
-document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
+document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-date')updEq();if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 42';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 43';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
-const now=new Date();
+let now=new Date();
 const pad=n=>String(n).padStart(2,'0');
-const todayStr=()=>`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const todayStr=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+/* l'application peut rester des jours en mémoire : on remet la date à jour au retour, et on suit le changement de mois */
+function tick(){const n=new Date();if(n.toDateString()===now.toDateString())return;
+  const onCur=V.y===now.getFullYear()&&V.m===now.getMonth();now=n;if(onCur){V.y=n.getFullYear();V.m=n.getMonth()}
+  if(!document.getElementById('layer').innerHTML)render()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});setInterval(tick,60000);
 const AEDPEG=3.6725;let CUR='EUR',FX={usd:1.08,d:''};
 try{CUR=localStorage.getItem('compta.cur')||'EUR';const f=JSON.parse(localStorage.getItem('compta.fx'));if(f&&f.usd>0)FX=f}catch(e){}
 const TODAY=()=>new Date().toLocaleDateString('fr-FR');
@@ -438,7 +443,7 @@ function yearSplit(){const colors=srcColors(),ys={};
     return `<button class="rank" data-act="goyear" data-y="${y}" style="display:block;width:100%;text-align:left;padding:10px 0">
       <div class="nm" style="display:flex;justify-content:space-between"><span>${y}</span><span>${eur(o.t)}</span></div>
       <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px;margin-top:8px">${es.map(([k,v])=>`<i style="flex:${v};background:${colors[k]||'var(--cx)'}"></i>`).join('')}</div>
-      <div style="font-size:13px;margin-top:7px;display:flex;flex-wrap:wrap;gap:4px 12px">${es.filter(([,v])=>v/o.t>=.005).map(([k,v])=>`<span style="color:${tc(colors[k])};font-weight:600">${k} <span style="font-weight:500">${Math.round(v/o.t*100)} %</span></span>`).join('')}</div></button>`}).join('');
+      <div style="font-size:13px;margin-top:7px;display:flex;flex-wrap:wrap;gap:4px 12px">${es.filter(([,v])=>v/o.t>=.005).map(([k,v])=>`<span style="color:${tc(colors[k])};font-weight:600">${esc(k)} <span style="font-weight:500">${Math.round(v/o.t*100)} %</span></span>`).join('')}</div></button>`}).join('');
   return `<div class="card"><h2>Par année</h2>${rows}</div>`}
 function sheetActivity(src){const colors=srcColors(),list=S.tx.filter(t=>inP(t)&&t.source===src).sort((a,b)=>b.date.localeCompare(a.date));
   const tot=sum(list),per=V.mode==='all'?'Depuis le début':V.mode==='year'?`Année ${V.y}`:`${MONTHS[V.m]} ${V.y}`;
@@ -469,11 +474,11 @@ function sheetClient(k){const AC=acSet();const p=persons().find(x=>x.k===k);if(!
    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>LTV · total rapporté</span><b>${eur(p.total)}</b>${p.tx.length>1?`<i>${p.tx.length} paiements</i>`:''}</div><div class="stat"><span>Reste à payer</span><b class="${p.rem?'red':''}">${p.rem?eur(p.rem):'—'}</b>${p.due?`<i>le ${fdate({date:p.due})}</i>`:''}</div></div>
    ${(()=>{const gs={};p.tx.filter(t=>t.source==='Mentorat').forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});
      return Object.entries(gs).map(([g,l])=>{const i=grpInfo(l);return `<div class="card" style="padding:14px;margin-top:12px"><div style="display:flex;justify-content:space-between;font-weight:600"><span>Mentorat · ${fdate(l[0])}</span><span>payé ${eur(sum(l))}</span></div>
-       <div class="grp" style="margin-top:10px"><div class="fld"><label>Total à payer</label><input data-gt="${esc(g)}" inputmode="decimal" placeholder="Ex. 5000" value="${i.tot||''}"></div><div class="fld"><label>Reste le</label><input data-gd="${esc(g)}" type="date" value="${i.due||''}"></div></div>
+       <div class="grp" style="margin-top:10px"><div class="fld"><label>Total (€)</label><input data-gt="${esc(g)}" inputmode="decimal" placeholder="Ex. 5000" value="${i.tot||''}"></div><div class="fld"><label>Reste le</label><input data-gd="${esc(g)}" type="date" value="${i.due||''}"></div></div>
        <p class="hint" style="margin:8px 2px">${i.tot?(i.rem?'<b class="red">Reste à payer : '+eur(i.rem)+'</b>':'Paiement complet.'):'Pas de total renseigné : ajoute-le pour suivre le reste.'}</p>
        ${i.rem?`<button class="btn p" style="margin:0 0 8px" data-act="ppopen" data-g="${esc(g)}">✓ À payer · ${eur(i.rem)}</button>
        <div data-pp="${esc(g)}" style="display:none;margin-bottom:8px"><div style="display:flex;gap:8px"><button class="btn s" style="margin:0;background:var(--bg)" data-act="paidrest" data-p="all" data-g="${esc(g)}" data-k="${esc(k)}">Tout<br>${eur(i.rem)}</button><button class="btn s" style="margin:0;background:var(--bg)" data-act="paidrest" data-p="half" data-g="${esc(g)}" data-k="${esc(k)}">50 %<br>${eur(Math.round(i.rem/2))}</button></div>
-        <div class="grp" style="margin-top:8px"><div class="fld"><label style="width:auto">Autre montant</label><input data-pa="${esc(g)}" inputmode="decimal" placeholder="Ex. 700"></div></div>
+        <div class="grp" style="margin-top:8px"><div class="fld"><label style="width:auto">Autre montant (€)</label><input data-pa="${esc(g)}" inputmode="decimal" placeholder="Ex. 700"></div></div>
         <button class="btn p" style="margin:0" data-act="paidrest" data-p="custom" data-g="${esc(g)}" data-k="${esc(k)}">Valider ce montant</button></div>`:''}
        <div style="display:flex;gap:8px"><button class="btn s" style="margin:0" data-act="grpsave" data-g="${esc(g)}">Enregistrer</button><button class="btn p" style="margin:0" data-act="gpay" data-g="${esc(g)}">+ Paiement</button></div></div>`}).join('')})()}
    <div class="grp" style="margin-top:12px">${p.tx.slice().reverse().map(t=>`<button class="row" data-act="edit" data-id="${t.id}" style="padding:10px 14px"><span style="min-width:0"><div class="n">${esc(t.source)}${AC.has(t.id)?' · Acompte':''}${t.total&&t.total>t.amount?` · prix ${eur(t.total*fxm(t.date.slice(0,7)))}`:''}</div><div class="s">${fdate(t)}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(val(t))}</span></button>`).join('')}</div>
@@ -624,10 +629,11 @@ function sheetAdd(id){
    </div>
    <div id="amt-lbl" style="text-align:center;color:var(--ink2);font-size:13px;margin-top:8px">${multi?'Payé aujourd\'hui':'Montant'}</div>
    <input class="amt" id="f-amt" inputmode="decimal" placeholder="0 €" value="${t?t.amount:''}" autocomplete="off">
+   <div id="amt-eq" style="text-align:center;color:var(--ink2);font-size:13px;margin:-6px 0 8px"></div>
    <div id="multi-box" style="${multi?'':'display:none'}">
     <div class="seg" id="kind-seg" style="grid-template-columns:1fr 1fr;margin:8px 0 2px"><button class="${t?(t.ac?'on':''):'on'}" data-act="kind" data-k="ac">Acompte</button><button class="${t?(t.ac?'':'on'):''}" data-act="kind" data-k="">Paiement</button></div>
     <input type="hidden" id="f-kind" value="${t?(t.ac?'ac':''):'ac'}">
-    <div class="grp"><div class="fld"><label>Total à payer</label><input id="f-tot" inputmode="decimal" placeholder="Ex. 5000" value="${t&&t.total?t.total:''}" autocomplete="off"></div>
+    <div class="grp"><div class="fld"><label>Total (€)</label><input id="f-tot" inputmode="decimal" placeholder="Ex. 5000" value="${t&&t.total?t.total:''}" autocomplete="off"></div>
      <div class="fld"><label>Reste le</label><input id="f-due" type="date" value="${t&&t.due?t.due:''}"></div></div>
     <p class="hint" id="rest-hint" style="margin:6px 4px"></p>
    </div>
@@ -642,8 +648,10 @@ function sheetAdd(id){
    ${t&&gcount0(t)>1?`<button class="btn s" data-act="split" data-id="${t.id}">Ce n'est pas la même personne que les autres paiements</button>`:''}
    ${t?`<button class="btn d" data-act="del" data-id="${t.id}">Supprimer</button>`:''}
    <button class="btn s" data-act="close">Annuler</button>`);
-  if(!t)setTimeout(()=>document.getElementById('f-amt')?.focus(),60);else updRest();
+  if(!t)setTimeout(()=>document.getElementById('f-amt')?.focus(),60);else updRest();updEq();
 }
+function updEq(){const el=document.getElementById('amt-eq');if(!el)return;const n=parseAmt(document.getElementById('f-amt').value),d=document.getElementById('f-date').value||todayStr();
+  el.textContent='Saisie en euros (€)'+(CUR!=='EUR'&&n>0?' · ≈ '+eur(n*fxm(d.slice(0,7))):'')}
 function linkGroup(g){const l=S.tx.filter(x=>(x.g||x.id)===g);if(!l.length)return;const i=grpInfo(l),x={g,name:l[0].client,source:l[0].source,paid:i.paid,tot:i.tot,rem:i.rem};
   document.getElementById('f-g').value=x.g;document.getElementById('f-prior').value=x.paid;document.getElementById('f-pm').value='multi';document.getElementById('f-kind').value='';document.querySelectorAll('#kind-seg button').forEach(b=>b.classList.toggle('on',b.dataset.k===''));
   document.querySelectorAll('#pay-seg button').forEach(b=>b.classList.toggle('on',b.dataset.m==='multi'));document.getElementById('multi-box').style.display='';document.getElementById('amt-lbl').textContent="Payé aujourd'hui";
@@ -675,7 +683,7 @@ function sheetSettings(){
    <button class="btn s" data-act="fx">Enregistrer le taux</button>
    <p class="hint">Ce taux sert au mois en cours. Les mois terminés gardent le taux de fin de mois de la Banque centrale européenne :</p>
    <div class="grp" style="max-height:220px;overflow-y:auto">${Object.keys(HFX).sort().reverse().map(k=>`<div class="fld" style="justify-content:space-between"><span style="text-transform:capitalize">${MONTHS[+k.slice(5)-1]} ${k.slice(0,4)}</span><span>1 € = ${HFX[k].usd.toFixed(4).replace('.',',')} $ <small style="color:var(--ink2)">au ${HFX[k].d.split('-').reverse().join('/')}</small></span></div>`).join('')||'<div class="fld">Pas encore récupérés (connexion internet nécessaire).</div>'}</div>
-   <button class="btn s" data-act="export">Copier la sauvegarde (JSON)</button>
+   <button class="btn s" data-act="backup">Copier la sauvegarde (JSON)</button>
    <button class="btn s" data-act="export">Export comptable</button>
    <button class="btn s" data-act="restore">Restaurer une sauvegarde (coller)</button>
    <button class="btn s" data-act="notemode">Coller une note du mois</button>
@@ -698,13 +706,13 @@ function sheetNote(){
    <p class="hint">Je lis chaque ligne « Nom : montant ». Pour « Acompte 200€ / Reste 1800€ le … » seul l'acompte compte ce mois-ci (le reste est compté le mois où il est encaissé) ; « Puis 1800€ » est compté tout de suite.</p>
    <button class="btn p" data-act="notego">Importer</button><button class="btn s" data-act="close">Annuler</button>`)}
 const SEC={im:'IM',mentorat:'Mentorat',crypto:'Crypto',autre:'Autre',affiliation:'Affiliation',bonus:'Bonus'};
-function amtNum(x){x=x.replace(/\s/g,'');if(/^\d{1,3}(,\d{3})+$/.test(x))x=x.replace(/,/g,'');else x=x.replace(',','.');return parseFloat(x)}
+function amtNum(x){const n=parseAmt(x);return n===null?NaN:n}
 function parseNote(text,mk){
   const y=+mk.slice(0,4),m=+mk.slice(5);const date=`${mk}-${pad(new Date(y,m,0).getDate())}`;let sec='Autre';const out=[];
   text.split(/\r?\n/).forEach(raw=>{const l=raw.trim();if(!l)return;
     const h=l.toLowerCase().replace(/[\s:]+$/,'');if(SEC[h]){sec=SEC[h];return}
     if(/^total/i.test(l)||/^compta\b/i.test(l))return;
-    const re=/(\d[\d\s]*(?:[.,]\d+)?)\s*€/g;let mt,prev=0,k=0,sum=0;
+    const re=/(\d[\d\s]*(?:[.,]\d+)*)\s*€/g;let mt,prev=0,k=0,sum=0;
     while(mt=re.exec(l)){const before=l.slice(prev,mt.index);prev=re.lastIndex;
       if(k===0||/puis\s*$/i.test(before)){const v=amtNum(mt[1]);if(!isNaN(v))sum+=v}k++}
     if(!k||!sum)return;
@@ -733,11 +741,22 @@ function parseDate(s){s=String(s).trim();let m;
   if(m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/)){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${pad(+m[2])}-${pad(+m[1])}`}
   if(m=s.toLowerCase().match(/^(\d{1,2})\s+([a-zéû.]+)\s+(\d{4})/)){const i=MONTHS.findIndex(x=>x.startsWith(m[2].replace('.','').slice(0,3)));if(i>=0)return `${m[3]}-${pad(i+1)}-${pad(+m[1])}`}
   const t=Date.parse(s);if(!isNaN(t)){const x=new Date(t);return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`}return null}
-function parseAmt(s){s=String(s).replace(/[^\d,.\-]/g,'');if(s.includes(',')&&s.includes('.')){s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'')}else s=s.replace(',','.');
+function parseAmt(s){s=String(s).replace(/[^\d,.\-]/g,'');if(/^-?[1-9]\d{0,2}(([.])\d{3})+$|^-?[1-9]\d{0,2}((,)\d{3})+$/.test(s))s=s.replace(/[.,]/g,'');else if(s.includes(',')&&s.includes('.')){s=s.lastIndexOf(',')>s.lastIndexOf('.')?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'')}else s=s.replace(',','.');
   const n=parseFloat(s);return isNaN(n)?null:n}
+/* une vente venant d'un fichier : on garde tous ses champs et on refuse tout ce qui n'a pas la forme attendue */
+const okId=x=>typeof x==='string'&&/^[\w-]{1,40}$/.test(x);
+function cleanTx(t){if(!t||!/^\d{4}-\d{2}-\d{2}$/.test(t.date))return null;const amount=typeof t.amount==='number'?t.amount:parseAmt(t.amount??'');
+  if(amount===null||!isFinite(amount))return null;const id=okId(t.id)?t.id:uid();
+  const o={id,date:t.date,client:String(t.client??''),source:String(t.source||'Autre'),amount,note:String(t.note??''),agg:t.agg?1:0,g:okId(t.g)?t.g:id,nd:t.nd?1:0};
+  if(+t.total>0)o.total=+t.total;if(/^\d{4}-\d{2}-\d{2}$/.test(t.due))o.due=t.due;if(t.ac)o.ac=1;if(okId(t.p))o.p=t.p;if(+t.u>0)o.u=+t.u;return o}
+/* objectifs et % de payout */
+function cleanCl(c){const out={};for(const k in (c&&typeof c==='object'?c:{})){const v=c[k];if(k==='__proto__'||!v||typeof v!=='object')continue;const o={};
+  if(+v.amt>=0&&v.amt!==undefined)o.amt=+v.amt;if(+v.pct>=0&&v.pct!==undefined)o.pct=+v.pct;
+  if(v.m&&typeof v.m==='object'){o.m={};for(const i in v.m)if(/^\d\d$/.test(i)&&+v.m[i]>0)o.m[i]=+v.m[i]}out[k]=o}return out}
 function importText(name,text){
   let add=[];
-  if(/\.json$/i.test(name)||text.trim()[0]==='{'||text.trim()[0]==='['){const j=JSON.parse(text);const a=Array.isArray(j)?j:j.tx;add=a.filter(t=>t&&t.date&&t.amount!=null).map(t=>({id:uid(),date:t.date,client:t.client||'—',source:t.source||'Autre',amount:+t.amount,note:t.note||''}))}
+  if(/\.json$/i.test(name)||text.trim()[0]==='{'||text.trim()[0]==='['){const j=JSON.parse(text);const a=Array.isArray(j)?j:j.tx;const have=new Set(S.tx.map(t=>t.id));const all=a.map(cleanTx).filter(Boolean);add=all.filter(t=>!have.has(t.id));
+    if(all.length&&!add.length)throw new Error('Toutes ces ventes sont déjà présentes.')}
   else{const rows=parseCSV(text);const h=rows[0].map(x=>x.trim().toLowerCase());
     const find=(...n)=>h.findIndex(x=>n.some(k=>x.includes(k)));
     const ci={d:find('date'),c:find('client','nom','name','personne'),s:find('source','type','catégorie','categorie','produit','offre'),a:find('montant','amount','prix','total','revenu','€')};
@@ -826,16 +845,19 @@ document.addEventListener('click',e=>{
   else if(a==='split'){const t=S.tx.find(x=>x.id===el.dataset.id);if(t){t.g=t.id;save()}closeLayer()}
   else if(a==='del'){if(confirm('Supprimer cette vente ?')){S.tx=S.tx.filter(x=>x.id!==el.dataset.id);save();closeLayer()}else return}
   else if(a==='restore')return sheetRestore();
-  else if(a==='restorego'){try{let j=JSON.parse(document.getElementById('r-text').value.trim());const tx=Array.isArray(j)?j:j.tx;
-      if(!Array.isArray(tx)||!tx.every(t=>t&&/^\d{4}-\d{2}-\d{2}$/.test(t.date)&&typeof t.amount==='number'))throw 0;
-      S={tx:tx.map(t=>({id:t.id||uid(),date:t.date,client:t.client||'',source:t.source||'Autre',amount:t.amount,note:t.note||'',agg:t.agg?1:0,g:t.g||t.id,nd:t.nd?1:0})),demo:false};save();closeLayer();render()}
+  else if(a==='restorego'){try{const j=JSON.parse(document.getElementById('r-text').value.trim());const raw=Array.isArray(j)?j:j.tx;
+      if(!Array.isArray(raw)||!raw.length)throw 0;const tx=raw.map(cleanTx);if(tx.some(t=>!t))throw 0;
+      const cl=Object.assign({},S.cl||{}),bc=cleanCl(j.cl);for(const k in bc)cl[k]=Object.assign(bc[k],{u:Date.now()});
+      S={tx,demo:false,del:S.del||{},cl};save();closeLayer();render();alert(tx.length+' ventes restaurées.')}
     catch(e){const h=document.querySelector('#layer .hint');if(h){h.textContent='Sauvegarde illisible : colle bien tout le texte copié.';h.style.color='var(--bad)'}}return}
   else if(a==='notemode')return sheetNote();
   else if(a==='notego'){const mk=document.getElementById('n-month').value;const add=parseNote(document.getElementById('n-text').value,mk);
     if(!mk||!add.length){alert('Aucune ligne reconnue.');return}
     S.tx=S.tx.filter(t=>!(t.agg&&t.date.slice(0,7)===mk));S.tx.push(...add);save();closeLayer();V.mode='month';V.y=+mk.slice(0,4);V.m=+mk.slice(5)-1;
     render();alert(add.length+' lignes importées · total '+eur(sum(add))+'. Compare avec le total de ta note.');return}
-  else if(a==='export'){try{navigator.clipboard.writeText(JSON.stringify({tx:S.tx}));alert('Sauvegarde copiée dans le presse-papiers.')}catch(e){alert('Copie impossible.')}return}
+  else if(a==='backup'){const txt=JSON.stringify({tx:S.tx,cl:S.cl||{}});
+    const manual=()=>layer(`<div class="grab"></div><h3>Sauvegarde</h3><p class="hint">Copie refusée : sélectionne tout ce texte et copie-le.</p><textarea readonly style="width:100%;height:220px;border:0;border-radius:14px;padding:14px;background:var(--card);color:var(--ink);font-size:13px">${esc(txt)}</textarea><button class="btn s" data-act="close">Fermer</button>`);
+    try{navigator.clipboard.writeText(txt).then(()=>alert('Sauvegarde copiée : '+S.tx.length+' ventes. Colle-la dans une note pour la garder.'),manual)}catch(e){manual()}return}
   else if(a==='import'){document.getElementById('file').click();return}
   else if(a==='wipe'){if(confirm('Effacer toutes les ventes ? Cette action est définitive.')){S={tx:[],demo:false};save();closeLayer()}else return}
   render()});

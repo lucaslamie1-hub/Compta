@@ -3,8 +3,9 @@ const X_START='2026-01'; /* premier mois où les charges fixes sont comptées */
 const X_REAL='2027-01'; /* à partir de là, les budgets ne comptent que le réel saisi */
 const X_CATS={home:'Logement',sub:'Abonnements',health:'Santé',beauty:'Beauté',daily:'Quotidien',move:'Transport',other:'Autre'};
 const X_VAR={beauty:1,daily:1,move:1}; /* catégories où le montant prévu est un budget, remplacé par le réel */
-const X_ALIAS={taxi:['taxi','uber','careem'],coiffeur:['coiffeur','coiffure'],ongles:['ongle','ongles','nails','manucure'],noon:['noon'],spinneys:['spinneys','spinney'],laundry:['laundry','pressing','blanchisserie'],
-  wi:['wifi','wi','internet'],climatisation:['climatisation','clim','ac'],telephone:['telephone','tel','5g','etisalat'],assurance:['maladie','mutuelle']};
+const X_ALIAS={taxi:['taxi','uber','careem'],coiffeur:['coiffeur','coiffure'],ongles:['ongle','ongles','nail','nails','manucure'],noon:['noon'],spinneys:['spinneys','spinney'],laundry:['laundry','pressing','blanchisserie'],
+  wi:['wifi','wi','internet'],climatisation:['climatisation','clim','ac'],telephone:['telephone','tel','5g','etisalat'],assurance:['assurance','maladie','mutuelle'],
+  loyer:['loyer','rent'],dewa:['dewa']};
 const xClean={
   items:x=>x&&x.name&&x.amt>0?{id:String(x.id),name:String(x.name),amt:+x.amt,per:x.per==='y'?'y':'m',cat:X_CATS[x.cat]?x.cat:'other',u:+x.u||0}:null,
   spends:x=>x&&x.name&&x.amt>0&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?{id:String(x.id),name:String(x.name),amt:+x.amt,date:x.date,u:+x.u||0}:null};
@@ -42,7 +43,13 @@ const xm=(a,k)=>eur(xEur(a,k));
 const xKey=(y,m)=>`${y}-${pad(m+1)}`;
 const xNowKey=()=>xKey(new Date().getFullYear(),new Date().getMonth());
 const words=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(Boolean);
-function xMatch(name){const w=words(name);return X.items.list.find(it=>{const f=words(it.name)[0];return (X_ALIAS[f]||[f]).some(a=>w.includes(a))})}
+/* Budgets courants (taxi, coiffeur…) : le mot-clé suffit. Factures fixes, loyer, assurance et Noon Minutes :
+   tout le libellé doit désigner la charge, sinon (« coque téléphone ») c'est une dépense en plus. */
+const X_FILL='facture bill abonnement mensuel mensualite mois paiement pour du de d la le l mon ma janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre'.split(' ');
+function xMatch(name){const w=words(name);return X.items.list.find(it=>{const n=words(it.name),f=n[0],keys=X_ALIAS[f]||[f];
+  if(!keys.some(a=>w.includes(a)))return false;
+  if(X_VAR[it.cat]&&f!=='noon')return true;
+  const ok=new Set([...keys,...n,...X_FILL]);return w.every(x=>ok.has(x)||/^\d+$/.test(x))})}
 function xMonth(k){
   const spends=X.spends.list.filter(s=>s.date.startsWith(k)),real={},extra=[];
   spends.forEach(s=>{const it=xMatch(s.name);it?real[it.id]=(real[it.id]||0)+s.amt:extra.push(s)});
