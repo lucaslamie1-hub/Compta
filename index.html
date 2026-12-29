@@ -192,6 +192,8 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 <script>
 /* ---------- verrouillage Face ID / Touch ID (WebAuthn) ---------- */
 let LOCK=null,lockHiddenAt=0;
+/* déblocage unique demandé le 29/12/2026 : retire le verrou une seule fois, il peut être réactivé dans les réglages */
+try{if(!localStorage.getItem('compta.unlock37')){localStorage.removeItem('compta.lock');localStorage.setItem('compta.unlock37','1')}}catch(e){}
 try{LOCK=localStorage.getItem('compta.lock')}catch(e){}
 const b64u={enc:b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),dec:s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))};
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
@@ -217,7 +219,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 36';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 37';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
