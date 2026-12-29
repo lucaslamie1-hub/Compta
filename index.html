@@ -217,7 +217,7 @@ if(LOCK){lockShow();lockAsk()}
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 35';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 36';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -352,7 +352,7 @@ const canNext=()=>V.mode==='month'?(V.y<now.getFullYear()||V.m<now.getMonth()):V
 const TABS=[['month','Mois'],['year','Année'],['global','Global'],['all','Total'],['clients','Clients'],['exp','Dépenses']];
 function setDock(){let h=document.getElementById('dockhost');
   if(!h){h=document.createElement('div');h.id='dockhost';h.className='dock';h.innerHTML=`<nav class="tabs" id="tabs"><i class="ind"></i>${TABS.map(([m,l])=>`<button data-act="mode" data-m="${m}">${ICON['t_'+m]}<span>${l}</span></button>`).join('')}</nav><button class="fab" data-act="add" aria-label="Ajouter une vente">${ICON.plus}</button>`;document.body.appendChild(h)}
-  const i=Math.max(0,TABS.findIndex(t=>t[0]===V.mode));h.querySelector('.ind').style.transform=`translateX(${i*100}%)`;
+  const i=Math.max(0,TABS.findIndex(t=>t[0]===V.mode));h.querySelector('.fab').style.display=V.mode==='exp'?'none':'';h.querySelector('.ind').style.transform=`translateX(${i*100}%)`;
   h.querySelectorAll('.tabs button').forEach((b,j)=>b.classList.toggle('on',j===i))}
 function dock(){return ''}
 const bigTxt=t=>t.includes(',')?t:t.replace(/(\d)\u00a0(?=\d)/g,'$1,');
@@ -774,7 +774,7 @@ document.addEventListener('click',e=>{
   else if(a==='allcl')V.allClients=!V.allClients;
   else if(a==='allmo')V.allMonths=!V.allMonths;
   else if(a==='alltx')V.allTx=!V.allTx;
-  else if(a==='add')return V.mode==='exp'?xSheetSpend():sheetAdd();
+  else if(a==='add')return sheetAdd();
   else if(a==='edit')return sheetAdd(el.dataset.id);
   else if(a==='settings')return sheetSettings();
   else if(a==='close')return closeLayer();
