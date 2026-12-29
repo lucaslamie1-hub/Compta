@@ -185,6 +185,10 @@ html,body,button,a,input,select,label,.card,.row,.rank,.tabs{touch-action:manipu
 button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .lt{margin:12px 4px 2px}
 .rank .nm>span:first-child{flex:none}.rank .nm{gap:5px}.rank .nm>span+span{min-width:0;font-size:12px;align-self:center}
+/* affichage un peu plus petit (94 %), haut descendu, barre du bas remontée */
+#app{padding-top:calc(env(safe-area-inset-top) + 22px)}
+.dock{padding-bottom:max(14px,calc(env(safe-area-inset-bottom) - 8px))}
+#app,.dock{zoom:.94}
 </style>
 </head>
 <body>
@@ -228,7 +232,7 @@ window.addEventListener('pagehide',()=>{if(lockReq){lockReq.abort();lockReq=null
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-date')updEq();if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 45';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 46';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 let now=new Date();
@@ -873,7 +877,8 @@ document.addEventListener('pointerover',e=>{const c=e.target.closest('.col');con
   tip.innerHTML=`${c.dataset.n}<br><b>${eur(+c.dataset.v)}</b>`;
   let x=r.left-ch.left+r.width/2;x=Math.max(46,Math.min(ch.width-46,x));
   const h=c.querySelector('.b').getBoundingClientRect().height;
-  tip.style.left=x+'px';tip.style.top=Math.max(40,(r.bottom-ch.top)-22-h-6)+'px';tip.style.opacity=1});
+  const z=+getComputedStyle(document.getElementById('app')).zoom||1;
+  tip.style.left=x/z+'px';tip.style.top=Math.max(40,(r.bottom-ch.top)/z-22-h/z-6)+'px';tip.style.opacity=1});
 applyTheme();render();initSync();refreshFX();ghSync(true);refreshHFX();setTimeout(refreshHFX,6000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshFX();refreshHFX()}});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!LOCK&&!document.getElementById('layer').innerHTML)location.reload();had=true})}
 </script>
