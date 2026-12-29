@@ -200,19 +200,20 @@ const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 const lockOK=()=>!!(window.PublicKeyCredential&&navigator.credentials&&!(window.claude&&window.claude.use));
 async function lockEnable(){const c=await navigator.credentials.create({publicKey:{challenge:rnd(32),rp:{name:'Compta'},user:{id:rnd(16),name:'compta',displayName:'Compta'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
   LOCK=b64u.enc(c.rawId);localStorage.setItem('compta.lock',LOCK)}
-/* Face ID n'est demandé que sur un appui : lancé tout seul à l'ouverture, l'iPhone peut le laisser en attente sans rien afficher */
+/* Face ID est demandé dès l'ouverture ; un appui annule une demande restée en attente et la relance */
 let lockReq=null;
-async function lockAsk(){const m=document.getElementById('lk-msg');
+async function lockAsk(e){const auto=!e;const m=document.getElementById('lk-msg');
   if(lockReq)lockReq.abort();const ac=lockReq=new AbortController();
   const slow=setTimeout(()=>{if(lockReq===ac)m.textContent='Face ID ne répond pas : ferme l\'application, rouvre-la et réessaie.'},8000);
   m.textContent='Face ID…';
   try{await navigator.credentials.get({signal:ac.signal,publicKey:{challenge:rnd(32),allowCredentials:[{type:'public-key',id:b64u.dec(LOCK),transports:['internal']}],userVerification:'required',timeout:60000}});
     if(lockReq!==ac)return false;lockHiddenAt=0;document.getElementById('lock').style.display='none';return true}
-  catch(e){if(lockReq===ac)m.textContent='Échec ('+((e&&e.name)||'erreur')+') : touche pour réessayer.';return false}
+  catch(err){if(lockReq===ac)m.textContent=auto?'Touche pour déverrouiller':'Échec ('+((err&&err.name)||'erreur')+') : touche pour réessayer.';return false}
   finally{clearTimeout(slow);if(lockReq===ac)lockReq=null}}
 function lockShow(){if(!LOCK)return;document.getElementById('lock').style.display='flex';document.getElementById('lk-msg').textContent='Touche pour déverrouiller'}
 document.getElementById('lock').addEventListener('click',lockAsk);
-if(LOCK)lockShow();
+if(LOCK){lockShow();lockAsk()}
+window.addEventListener('pagehide',()=>{if(lockReq){lockReq.abort();lockReq=null}});
 (function(){let y0=0,dy=0,sh=null,drag=false;
   document.addEventListener('touchstart',e=>{sh=e.target.closest&&e.target.closest('.sheet');if(!sh)return;y0=e.touches[0].clientY;dy=0;drag=false},{passive:true});
   document.addEventListener('touchmove',e=>{if(!sh)return;dy=e.touches[0].clientY-y0;
@@ -223,9 +224,9 @@ if(LOCK)lockShow();
     else{s.style.transition='transform .2s ease-out';s.style.transform=''}};
   document.addEventListener('touchend',end);document.addEventListener('touchcancel',end)})();
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
-document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){if(lockReq){lockReq.abort();lockReq=null}lockShow()}});
+document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 39';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 40';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 const now=new Date();
@@ -826,7 +827,7 @@ document.addEventListener('pointerover',e=>{const c=e.target.closest('.col');con
   const h=c.querySelector('.b').getBoundingClientRect().height;
   tip.style.left=x+'px';tip.style.top=Math.max(40,(r.bottom-ch.top)-22-h-6)+'px';tip.style.opacity=1});
 applyTheme();render();initSync();refreshFX();ghSync(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshFX()});
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!document.getElementById('layer').innerHTML)location.reload();had=true})}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{});let had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!LOCK&&!document.getElementById('layer').innerHTML)location.reload();had=true})}
 </script>
 <script src="exp.js"></script>
 </body>
