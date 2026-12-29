@@ -36,8 +36,9 @@ async function xSync(){if(!GH)return;if(xState.busy){xState.again=true;return}xS
   if(xState.again){xState.again=false;xSync()}}
 
 /* ---------- calculs (montants en AED) ---------- */
-const xEur=a=>a/(FX.usd*AEDPEG);
-const xm=a=>eur(xEur(a));
+/* AED → valeur à passer à eur() : en euros, au taux du mois ; en AED et $, la parité est fixe */
+const xEur=(a,k)=>a/((CUR==='EUR'&&k?usdFor(k):FX.usd)*AEDPEG);
+const xm=(a,k)=>eur(xEur(a,k));
 const xKey=(y,m)=>`${y}-${pad(m+1)}`;
 const xNowKey=()=>xKey(new Date().getFullYear(),new Date().getMonth());
 const words=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(Boolean);
@@ -57,22 +58,22 @@ function xMonth(k){
 function renderExp(){
   const year=V.xv==='year',y=V.y,m=V.m;
   const months=year?[...Array(12)].map((_,i)=>xKey(y,i)).filter(k=>k<=xNowKey()&&(k>=X_START||X.spends.list.some(s=>s.date.startsWith(k)))):[xKey(y,m)];
-  const ms=months.map(xMonth),inc=ms.reduce((a,o)=>a+o.inc,0),out=ms.reduce((a,o)=>a+o.out,0),net=inc-xEur(out);
-  const spent=ms.flatMap(o=>o.spends),spentT=spent.reduce((a,s)=>a+((xMatch(s.name)||{}).per==='y'?0:s.amt),0);
+  const ms=months.map(xMonth),inc=ms.reduce((a,o)=>a+o.inc,0),out=ms.reduce((a,o)=>a+xEur(o.out,o.k),0),net=inc-out;
+  const spent=ms.flatMap(o=>o.spends),spentT=spent.reduce((a,s)=>a+((xMatch(s.name)||{}).per==='y'?0:xEur(s.amt,s.date.slice(0,7))),0);
   const canNext=year?y<now.getFullYear():xKey(y,m)<xNowKey();
   const row=(act,id,title,sub,val)=>`<button class="row" ${act?`data-act="${act}"`:'style="cursor:default"'} data-id="${esc(id)}"><span style="min-width:0"><div class="n">${esc(title)}</div><div class="s">${sub}</div></span><span class="v">${val}</span></button>`;
   let detail='';
-  if(year){detail=`<div class="card"><h2>Mois par mois</h2>${ms.slice().reverse().map(o=>{const n=o.inc-xEur(o.out),mi=+o.k.slice(5)-1;return row('x-month',o.k,MONTHS[mi][0].toUpperCase()+MONTHS[mi].slice(1),`Rentré ${eur(o.inc)} · dépensé ${xm(o.out)}`,`<span style="color:var(--${n<0?'bad':'good'})">${eur(n)}</span>`)}).join('')||'<div class="empty">Aucune dépense cette année</div>'}</div>`}
+  if(year){detail=`<div class="card"><h2>Mois par mois</h2>${ms.slice().reverse().map(o=>{const n=o.inc-xEur(o.out,o.k),mi=+o.k.slice(5)-1;return row('x-month',o.k,MONTHS[mi][0].toUpperCase()+MONTHS[mi].slice(1),`Rentré ${eur(o.inc)} · dépensé ${xm(o.out,o.k)}`,`<span style="color:var(--${n<0?'bad':'good'})">${eur(n)}</span>`)}).join('')||'<div class="empty">Aucune dépense cette année</div>'}</div>`}
   else{const o=ms[0];
     const cats=Object.keys(X_CATS).map(c=>({c,l:o.lines.filter(l=>l.it.cat===c)})).filter(g=>g.l.length);
-    detail=`<div class="card"><h2>Mes dépenses du mois</h2>${o.spends.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>row('',s.id,s.name,fdate(s),xm(s.amt))).join('')||'<div class="empty">Aucune dépense saisie pour ce mois.</div>'}</div>
-    <div class="card"><h2>Charges et budgets</h2>${cats.map(g=>`<div class="al" style="margin-left:0">${X_CATS[g.c]}</div>${g.l.map(l=>row('',l.it.id,l.it.name,X_VAR[l.it.cat]?(l.real?`Réel ${xm(l.real)} sur ${xm(l.plan)} prévus`:o.k>=X_REAL?`Budget ${xm(l.plan)}`:'Budget prévu'):l.it.per==='y'?xm(l.it.amt)+' par an':'Chaque mois',xm(l.v))).join('')}`).join('')||`<div class="empty">${o.k<X_START?'Les charges fixes sont comptées à partir de janvier 2026.':GH?'Aucune charge fixe.':'Active la synchronisation dans les réglages pour récupérer tes charges.'}</div>`}</div>`}
+    detail=`<div class="card"><h2>Mes dépenses du mois</h2>${o.spends.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>row('',s.id,s.name,fdate(s),xm(s.amt,o.k))).join('')||'<div class="empty">Aucune dépense saisie pour ce mois.</div>'}</div>
+    <div class="card"><h2>Charges et budgets</h2>${cats.map(g=>`<div class="al" style="margin-left:0">${X_CATS[g.c]}</div>${g.l.map(l=>row('',l.it.id,l.it.name,X_VAR[l.it.cat]?(l.real?`Réel ${xm(l.real,o.k)} sur ${xm(l.plan,o.k)} prévus`:o.k>=X_REAL?`Budget ${xm(l.plan,o.k)}`:'Budget prévu'):l.it.per==='y'?xm(l.it.amt,o.k)+' par an':'Chaque mois',xm(l.v,o.k))).join('')}`).join('')||`<div class="empty">${o.k<X_START?'Les charges fixes sont comptées à partir de janvier 2026.':GH?'Aucune charge fixe.':'Active la synchronisation dans les réglages pour récupérer tes charges.'}</div>`}</div>`}
   document.getElementById('app').innerHTML=head()+`
   <div class="seg" style="margin-top:8px;grid-template-columns:1fr 1fr"><button class="${year?'':'on'}" data-act="x-view" data-v="month">Mois</button><button class="${year?'on':''}" data-act="x-view" data-v="year">Année</button></div>
   <div class="nav"><b>${year?'Année '+y:MONTHS[m]+' '+y}</b><span class="nb"><button data-act="x-prev" aria-label="Précédent">${ICON.l}</button><button data-act="x-next" aria-label="Suivant" ${canNext?'':'disabled'}>${ICON.r}</button></span></div>
   ${xState.err?'<p class="hint red">Synchronisation des dépenses impossible pour le moment.</p>':''}
   <div class="card hero"><div class="lbl">Ce qu'il te reste</div><div class="big" style="font-size:${bigSz(bigTxt(eur(net)))}px;color:var(--${net<0?'bad':'good'})">${bigTxt(eur(net))}</div></div>
-  <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>Rentré</span><b>${eur(inc)}</b></div><div class="stat"><span>Dépensé</span><b class="red">${xm(out)}</b><i>${spent.length?'dont '+xm(spentT)+' saisis':(months.some(k=>k<X_REAL)?'charges prévues':'charges fixes')}</i></div></div>
+  <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>Rentré</span><b>${eur(inc)}</b></div><div class="stat"><span>Dépensé</span><b class="red">${eur(out)}</b><i>${spent.length?'dont '+eur(spentT)+' saisis':(months.some(k=>k<X_REAL)?'charges prévues':'charges fixes')}</i></div></div>
   ${detail}<div style="height:30px"></div>`}
 
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
