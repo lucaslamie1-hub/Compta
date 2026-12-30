@@ -195,6 +195,9 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .card.hero{margin-top:2px;padding-top:0}
 .hero .lbl{line-height:1.2}
 .lt+.seg,.lt+.stats,.nav+.seg{margin-top:8px!important}
+.pay{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--sep)}.pay:first-child{border-top:0}
+.pay-n{flex:1;min-width:0;text-align:left}.pay-n .n{font-weight:600}.pay-n .s{font-size:13px;color:var(--ink2)}
+.pay-b{background:var(--accent);color:#fff;font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px;flex:none}
 </style>
 </head>
 <body>
@@ -238,7 +241,7 @@ window.addEventListener('pagehide',()=>{if(lockReq){lockReq.abort();lockReq=null
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-date')updEq();if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 47';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 48';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 let now=new Date();
@@ -409,7 +412,8 @@ function head(){document.body.dataset.cur=CUR;setDock();const lt={global:'Global
   <div class="top"><div class="cur">${[['EUR','€'],['AED','AED'],['USD','$']].map(([c,l])=>`<button class="${CUR===c?'on':''}" data-act="cur" data-c="${c}">${l}</button>`).join('')}</div><div style="display:flex;gap:12px;align-items:center"><span id="syncdot" style="width:9px;height:9px;border-radius:50%;background:${syncOK()?'#34C759':GH&&ghState==='err'?'#FF3B30':'var(--ink3)'}" title="${syncOK()?'Synchronisé':'Local'}"></span><button class="icon-btn" data-act="settings" aria-label="Réglages">${ICON.gear}</button></div></div>
   ${S.demo?`<div class="banner"><span>Données de démonstration</span><button data-act="cleardemo">Repartir de zéro</button></div>`:''}
   ${lt?`<div class="lt">${lt}</div>`:''}`}
-function clList(){const q=norm(V.q||'');let ps=persons();const all=sum(S.tx.filter(t=>!t.agg));
+function clList(){const q=norm(V.q||'');
+  if(V.cf==='open'){const l=openList().filter(x=>!q||norm(x.name).includes(q));return l.length?l.map(payRow).join(''):'<div class="empty">Personne ne doit d’argent</div>'}let ps=persons();const all=sum(S.tx.filter(t=>!t.agg));
   if(V.cf==='ltv')ps.sort((a,b)=>b.total-a.total);else ps.sort((a,b)=>a.label.localeCompare(b.label,'fr',{sensitivity:'base'}));
   if(V.cf==='open')ps=ps.filter(p=>p.rem>0);if(q)ps=ps.filter(p=>norm(p.label).includes(q));
   if(!ps.length)return '<div class="empty">Aucun client</div>';
@@ -422,7 +426,7 @@ function renderClients(){const ps=persons(),rem=ps.reduce((a,p)=>a+p.rem,0),nope
   <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Clients</span><b>${ps.length}</b></div><div class="stat"><span>LTV moyenne</span><b>${ps.length?eurK(sum(S.tx.filter(t=>!t.agg))/ps.length):'—'}</b><i>Par client</i></div><div class="stat"><span>Reste à payer</span><b class="red">${eurK(rem)}</b><i>${nopen} client${nopen>1?'s':''}</i></div></div>
   <input class="csearch" id="c-q" placeholder="Rechercher un client" value="${esc(V.q||'')}" autocomplete="off" autocapitalize="off">
   <div class="seg" style="margin-top:10px;grid-template-columns:repeat(3,1fr)"><button class="${V.cf!=='open'&&V.cf!=='ltv'?'on':''}" data-act="cf" data-f="az">A–Z</button><button class="${V.cf==='ltv'?'on':''}" data-act="cf" data-f="ltv">Plus rapporté</button><button class="${V.cf==='open'?'on':''}" data-act="cf" data-f="open">Reste à payer</button></div>
-  <div class="card" style="padding:4px 14px 10px" id="cl-list">${clList()}</div>
+  <div class="card" style="padding:${V.cf==='open'?'0':'4px 14px 10px'}" id="cl-list">${clList()}</div>
   <p class="hint" style="margin:10px 4px 90px">Un client = une personne, tous ses paiements (mentorat, affiliation…) additionnés. Touche un client pour voir le détail, régler son % de payout ou le fusionner avec un autre.</p>
   ${dock()}`}
 const SRC_ORDER=['Mentorat','Affiliation','Crypto','IM','Autre','Bonus'];
@@ -485,14 +489,10 @@ function sheetClient(k){const AC=acSet();const p=persons().find(x=>x.k===k);if(!
   layer(`<div class="grab"></div><h3>${esc(p.label)}</h3>
    <div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat"><span>LTV · total rapporté</span><b>${eur(p.total)}</b>${p.tx.length>1?`<i>${p.tx.length} paiements</i>`:''}</div><div class="stat"><span>Reste à payer</span><b class="${p.rem?'red':''}">${p.rem?eur(p.rem):'—'}</b>${p.due?`<i>le ${fdate({date:p.due})}</i>`:''}</div></div>
    ${(()=>{const gs={};p.tx.filter(t=>t.source==='Mentorat').forEach(t=>{const g=t.g||t.id;(gs[g]=gs[g]||[]).push(t)});
-     return Object.entries(gs).map(([g,l])=>{const i=grpInfo(l);return `<div class="card" style="padding:14px;margin-top:12px"><div style="display:flex;justify-content:space-between;font-weight:600"><span>Mentorat · ${fdate(l[0])}</span><span>payé ${eur(sum(l))}</span></div>
-       <div class="grp" style="margin-top:10px"><div class="fld"><label>Total (€)</label><input data-gt="${esc(g)}" inputmode="decimal" placeholder="Ex. 5000" value="${i.tot||''}"></div><div class="fld"><label>Reste le</label><input data-gd="${esc(g)}" type="date" value="${i.due||''}"></div></div>
-       <p class="hint" style="margin:8px 2px">${i.tot?(i.rem?'<b class="red">Reste à payer : '+eur(i.rem)+'</b>':'Paiement complet.'):'Pas de total renseigné : ajoute-le pour suivre le reste.'}</p>
-       ${i.rem?`<button class="btn p" style="margin:0 0 8px" data-act="ppopen" data-g="${esc(g)}">✓ À payer · ${eur(i.rem)}</button>
-       <div data-pp="${esc(g)}" style="display:none;margin-bottom:8px"><div style="display:flex;gap:8px"><button class="btn s" style="margin:0;background:var(--bg)" data-act="paidrest" data-p="all" data-g="${esc(g)}" data-k="${esc(k)}">Tout<br>${eur(i.rem)}</button><button class="btn s" style="margin:0;background:var(--bg)" data-act="paidrest" data-p="half" data-g="${esc(g)}" data-k="${esc(k)}">50 %<br>${eur(Math.round(i.rem/2))}</button></div>
-        <div class="grp" style="margin-top:8px"><div class="fld"><label style="width:auto">Autre montant (€)</label><input data-pa="${esc(g)}" inputmode="decimal" placeholder="Ex. 700"></div></div>
-        <button class="btn p" style="margin:0" data-act="paidrest" data-p="custom" data-g="${esc(g)}" data-k="${esc(k)}">Valider ce montant</button></div>`:''}
-       <div style="display:flex;gap:8px"><button class="btn s" style="margin:0" data-act="grpsave" data-g="${esc(g)}">Enregistrer</button><button class="btn p" style="margin:0" data-act="gpay" data-g="${esc(g)}">+ Paiement</button></div></div>`}).join('')})()}
+     return Object.entries(gs).map(([g,l])=>{const i=grpInfo(l);return `<div class="card" style="padding:14px;margin-top:12px"><div style="display:flex;justify-content:space-between;font-weight:600"><span>Mentorat · ${fdate(l[0])}</span><span>payé ${eur(sum(l))}${i.tot?' sur '+eur(i.tot):''}</span></div>
+       ${i.rem?`<p class="hint" style="margin:8px 2px"><b class="red">Reste ${eur(i.rem)}</b>${i.due?' · attendu le '+fdate({date:i.due}):''}</p><button class="btn p" style="margin:0" data-act="pay" data-g="${esc(g)}">Encaisser</button>`:''}
+       <button class="btn" style="margin:6px 0 0;padding:6px;color:var(--accent);font-size:14px" data-act="ppopen" data-g="${esc(g)}">Modifier le prix ou la date</button>
+       <div data-pp="${esc(g)}" style="display:none"><div class="grp" style="background:var(--bg)"><div class="fld"><label style="width:auto">Prix total (€)</label><input data-gt="${esc(g)}" inputmode="decimal" value="${i.tot||''}"></div><div class="fld"><label>Reste le</label><input data-gd="${esc(g)}" type="date" value="${i.due||''}"></div></div><button class="btn p" data-act="grpsave" data-g="${esc(g)}">Enregistrer</button></div></div>`}).join('')})()}
    <div class="grp" style="margin-top:12px">${p.tx.slice().reverse().map(t=>`<button class="row" data-act="edit" data-id="${t.id}" style="padding:10px 14px"><span style="min-width:0"><div class="n">${esc(t.source)}${AC.has(t.id)?' · Acompte':''}${t.total&&t.total>t.amount?` · prix ${eur(t.total*fxm(t.date.slice(0,7)))}`:''}</div><div class="s">${fdate(t)}${t.note?' · '+esc(t.note):''}</div></span><span class="v">${eur(val(t))}</span></button>`).join('')}</div>
    <div class="grp" style="margin-top:12px"><div class="fld"><label style="width:auto">% de payout reversé</label><input id="c-pct" inputmode="decimal" placeholder="Ex. 10" value="${p.pct||''}"></div></div>
    <button class="btn p" data-act="clpct" data-k="${esc(k)}">Enregistrer le %</button>
@@ -626,13 +626,33 @@ function donut(slices,tot,colors){
   return `<svg viewBox="0 0 140 140" role="img" aria-label="Répartition par source"><circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--fill)" stroke-width="16"/>${arcs}
    <text x="70" y="67" text-anchor="middle" class="dc">Total</text><text x="70" y="86" text-anchor="middle" class="dv">${eurK(tot)}</text></svg>`}
 
+/* ---------- reste à payer : une seule façon d'encaisser ---------- */
+const payRow=x=>`<div class="pay"><button class="pay-n" data-act="cl" data-k="${esc(x.k)}"><div class="n">${esc(x.name)}</div><div class="s"><b class="red">Reste ${eur(x.rem)}</b>${x.due?' · attendu le '+fdate({date:x.due}):''}</div></button><button class="pay-b" data-act="pay" data-g="${esc(x.g)}">Encaisser</button></div>`;
+function openList(){return openGroups().map(x=>Object.assign(x,{k:pk(S.tx.find(t=>(t.g||t.id)===x.g))})).sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1)}
+function sheetPay(g){const x=openGroups().find(o=>o.g===g);if(!x)return;
+  layer(`<div class="grab"></div><h3>${esc(x.name)}</h3>
+  <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><span>Prix</span><b>${eur(x.tot)}</b></div><div class="stat"><span>Déjà payé</span><b>${eur(x.paid)}</b></div><div class="stat"><span>Reste</span><b class="red">${eur(x.rem)}</b></div></div>
+  <div style="text-align:center;color:var(--ink2);font-size:13px;margin-top:16px">Il paie maintenant (€)</div>
+  <input class="amt" id="p-amt" inputmode="decimal" value="${x.rem}" data-rem="${x.rem}" autocomplete="off">
+  <div class="grp"><div class="fld"><label>Payé le</label><input id="p-date" type="date" value="${todayStr()}"></div><div class="fld" id="p-duef" style="display:none"><label style="width:auto">Le reste le</label><input id="p-due" type="date" value="${x.due>todayStr()?x.due:''}"></div></div>
+  <p class="hint" id="p-hint" style="text-align:center">Tout sera payé.</p>
+  <button class="btn p" data-act="paysave" data-g="${esc(g)}">Enregistrer le paiement</button><button class="btn s" data-act="close">Annuler</button>`)}
+function updPay(){const i=document.getElementById('p-amt'),n=parseAmt(i.value)||0,left=+i.dataset.rem-n;
+  document.getElementById('p-duef').style.display=left>0?'':'none';document.getElementById('p-hint').textContent=left>0?'Il restera '+eur(left)+'.':'Tout sera payé.'}
+function paySave(g){const l=S.tx.filter(t=>(t.g||t.id)===g),x=openGroups().find(o=>o.g===g),el=document.getElementById('p-amt'),n=parseAmt(el.value);
+  if(!x||!(n>0)){el.focus();return}const last=l.slice().sort((a,b)=>a.date<b.date?-1:1).pop(),left=x.tot-x.paid-n,due=left>0?document.getElementById('p-due').value:'';
+  const t={id:uid(),date:document.getElementById('p-date').value||todayStr(),client:last.client,source:last.source,amount:n,note:'',agg:0,g,nd:0,total:x.tot,due,ac:0};if(last.p)t.p=last.p;
+  S.tx.push(t);l.forEach(y=>{y.g=g;y.total=x.tot;y.due=due});save();closeLayer();render()}
+document.addEventListener('input',e=>{if(e.target.id==='p-amt')updPay()});
+
 /* ---------- feuilles (ajout / édition / réglages) ---------- */
 function gcount0(t){const k=t.g||t.id;return S.tx.filter(x=>(x.g||x.id)===k).length}
 function sheetAdd(id){
   const t=id?S.tx.find(x=>x.id===id):null;
   const cur=t?t.source:'Mentorat';const opts=['Mentorat','Affiliation','Autre'];if(!opts.includes(cur))opts.push(cur);
   const clients=[...new Set(S.tx.map(x=>x.client))].sort();const multi=!!(t&&((t.total&&t.total>0)||t.ac)&&cur==='Mentorat');
-  layer(`<div class="grab"></div><h3>${t?'Modifier la vente':'Nouvelle vente'}</h3>
+  const open_=t?[]:openList();
+  layer(`<div class="grab"></div>${open_.length?`<h3>Reste à payer</h3><div class="grp" style="margin-bottom:18px">${open_.map(payRow).join('')}</div>`:''}<h3>${t?'Modifier la vente':'Nouvelle vente'}</h3>
    <div class="seg" id="src-seg" style="grid-template-columns:repeat(${opts.length},1fr);margin-bottom:6px">${opts.map(o=>`<button class="${o===cur?'on':''}" data-act="src" data-s="${esc(o)}">${esc(o)}</button>`).join('')}</div>
    <input type="hidden" id="f-src" value="${esc(cur)}">
    <div id="pay-box" style="${cur==='Mentorat'?'':'display:none'}">
@@ -645,7 +665,7 @@ function sheetAdd(id){
    <div id="multi-box" style="${multi?'':'display:none'}">
     <div class="seg" id="kind-seg" style="grid-template-columns:1fr 1fr;margin:8px 0 2px"><button class="${t?(t.ac?'on':''):'on'}" data-act="kind" data-k="ac">Acompte</button><button class="${t?(t.ac?'':'on'):''}" data-act="kind" data-k="">Paiement</button></div>
     <input type="hidden" id="f-kind" value="${t?(t.ac?'ac':''):'ac'}">
-    <div class="grp"><div class="fld"><label>Total (€)</label><input id="f-tot" inputmode="decimal" placeholder="Ex. 5000" value="${t&&t.total?t.total:''}" autocomplete="off"></div>
+    <div class="grp"><div class="fld"><label style="width:auto">Prix total (€)</label><input id="f-tot" inputmode="decimal" placeholder="Ex. 5000" value="${t&&t.total?t.total:''}" autocomplete="off"></div>
      <div class="fld"><label>Reste le</label><input id="f-due" type="date" value="${t&&t.due?t.due:''}"></div></div>
     <p class="hint" id="rest-hint" style="margin:6px 4px"></p>
    </div>
@@ -660,7 +680,7 @@ function sheetAdd(id){
    ${t&&gcount0(t)>1?`<button class="btn s" data-act="split" data-id="${t.id}">Ce n'est pas la même personne que les autres paiements</button>`:''}
    ${t?`<button class="btn d" data-act="del" data-id="${t.id}">Supprimer</button>`:''}
    <button class="btn s" data-act="close">Annuler</button>`);
-  if(!t)setTimeout(()=>document.getElementById('f-amt')?.focus(),60);else updRest();updEq();
+  if(!t&&!open_.length)setTimeout(()=>document.getElementById('f-amt')?.focus(),60);else if(t) updRest();updEq();
 }
 function updEq(){const el=document.getElementById('amt-eq');if(!el)return;const n=parseAmt(document.getElementById('f-amt').value),d=document.getElementById('f-date').value||todayStr();
   el.textContent='Saisie en euros (€)'+(CUR!=='EUR'&&n>0?' · ≈ '+eur(n*fxm(d.slice(0,7))):'')}
@@ -805,6 +825,8 @@ document.addEventListener('click',e=>{
     if(!amt||amt<=0){const f=document.querySelector('[data-pa="'+g+'"]');if(f)f.focus();return}
     S.tx.push({id:uid(),date:todayStr(),client:last.client,source:last.source,amount:amt,note:'',agg:0,g,nd:0,total:i.tot,due:'',ac:0});
     if(amt>=i.rem)S.tx.forEach(x=>{if((x.g||x.id)===g&&x.due)x.due=''});save();sheetClient(el.dataset.k);render();return}
+  if(a==='pay'){sheetPay(el.dataset.g);return}
+  if(a==='paysave'){paySave(el.dataset.g);return}
   if(a==='gpay'){sheetAdd();linkGroup(el.dataset.g);return}
   if(a==='grpsave'){const g=el.dataset.g,tot=parseAmt(document.querySelector('[data-gt="'+g+'"]').value)||0,due=document.querySelector('[data-gd="'+g+'"]').value||'';
     S.tx.forEach(x=>{if((x.g||x.id)===g){x.total=tot;x.due=tot?due:''}});save();closeLayer();render();return}
