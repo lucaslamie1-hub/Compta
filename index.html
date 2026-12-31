@@ -198,6 +198,11 @@ button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .pay{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--sep)}.pay:first-child{border-top:0}
 .pay-n{flex:1;min-width:0;text-align:left}.pay-n .n{font-weight:600}.pay-n .s{font-size:13px;color:var(--ink2)}
 .pay-b{background:var(--accent);color:#fff;font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px;flex:none}
+.money{filter:blur(.082em);user-select:none;-webkit-user-select:none;white-space:nowrap}
+text.money{filter:blur(.14em)}
+m-d,m-s{display:inline-block;background:currentColor;vertical-align:baseline}
+m-d{width:.48em;height:.72em;margin:0 .063em;border-radius:.21em;opacity:.94}
+m-s{width:.18em;height:.25em;margin:0 .06em;border-radius:.08em;transform:translateY(.11em)}
 </style>
 </head>
 <body>
@@ -241,7 +246,7 @@ window.addEventListener('pagehide',()=>{if(lockReq){lockReq.abort();lockReq=null
 document.addEventListener('input',e=>{const i=e.target.id;if(i==='f-amt'||i==='f-date')updEq();if(i==='f-amt'||i==='f-tot')updRest();else if(i==='f-cl')refreshLink();else if(i==='c-q'){V.q=e.target.value;const l=document.getElementById('cl-list');if(l)l.innerHTML=clList()}});
 document.addEventListener('visibilitychange',()=>{if(!LOCK)return;if(document.hidden)lockHiddenAt=Date.now();else if(lockHiddenAt&&Date.now()-lockHiddenAt>30000){lockShow();lockAsk()}});
 'use strict';
-const VERSION='2026-12-29 · 48';const KEY='compta.v3';const SCHEMA=3;
+const VERSION='2026-12-29 · 49';const KEY='compta.v3';const SCHEMA=3;
 const MONTHS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
 const MS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 let now=new Date();
@@ -401,6 +406,24 @@ const canNext=()=>V.mode==='month'?(V.y<now.getFullYear()||V.m<now.getMonth()):V
 
 /* ---------- rendu ---------- */
 const TABS=[['month','Mois'],['year','Année'],['global','Global'],['all','Total'],['clients','Clients'],['exp','Dépenses']];
+/* ---------- masquer les montants : flou qui garde la longueur ---------- */
+let HIDE=false;try{HIDE=localStorage.getItem('compta.hide')==='1'}catch(e){}
+const svgEye=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const EYE=svgEye('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),EYE_OFF=svgEye('<path d="M3 9c2 3 5.200 4.500 9 4.500s7-1.500 9-4.500M12 13.500V17M5.500 12l-2 2.800M18.500 12l2 2.800"/>');
+const MONEY=/([-−]?\d(?:[\d\s.,]*\d)?)(\s?k?\s?(?:€|AED|\$))/g;
+/* masqué : chaque chiffre devient un 0 flouté, séparé des autres ; la monnaie reste nette. Les vrais chiffres ne sont plus dans la page. */
+const veil=t=>t.replace(/\d/g,'0');
+/* chaque chiffre = une pastille (m-d), la virgule = un point (m-s) */
+function pills(t){const f=document.createDocumentFragment();for(const c of t){if(/\d/.test(c))f.append(document.createElement('m-d'));else if(c===','||c==='.')f.append(document.createElement('m-s'));else f.append(c)}return f}
+function mask(root){if(!HIDE)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),l=[];while(w.nextNode())l.push(w.currentNode);
+  for(const n of l){const p=n.parentElement;if(!p||p.closest('.money,script,style,textarea')||!n.data.match(MONEY))continue;
+    if(p.ownerSVGElement){p.textContent=veil(p.textContent);p.classList.add('money');continue}
+    const f=document.createDocumentFragment();let i=0;n.data.replace(MONEY,(m,num,unit,o)=>{f.append(n.data.slice(i,o));const e=document.createElement('m-n');e.className='money';e.append(pills(num));f.append(e,unit);i=o+m.length});
+    f.append(n.data.slice(i));n.replaceWith(f)}}
+document.body.classList.toggle('hide',HIDE);
+new MutationObserver(()=>mask(document.body)).observe(document.body,{childList:true,subtree:true,characterData:true});
+function toggleHide(){HIDE=!HIDE;try{localStorage.setItem('compta.hide',HIDE?'1':'0')}catch(e){}document.body.classList.toggle('hide',HIDE);render()}
+
 function setDock(){let h=document.getElementById('dockhost');
   if(!h){h=document.createElement('div');h.id='dockhost';h.className='dock';h.innerHTML=`<nav class="tabs" id="tabs"><i class="ind"></i>${TABS.map(([m,l])=>`<button data-act="mode" data-m="${m}">${ICON['t_'+m]}<span>${l}</span></button>`).join('')}</nav><button class="fab" data-act="add" aria-label="Ajouter une vente">${ICON.plus}</button>`;document.body.appendChild(h)}
   const i=Math.max(0,TABS.findIndex(t=>t[0]===V.mode));h.querySelector('.fab').style.visibility=V.mode==='exp'?'hidden':'';h.querySelector('.ind').style.transform=`translateX(${i*100}%)`;
@@ -409,7 +432,7 @@ function dock(){return ''}
 const bigTxt=t=>t.includes(',')?t:t.replace(/(\d)\u00a0(?=\d)/g,'$1,');
 const bigSz=t=>t.length<=9?60:t.length<=11?50:t.length<=13?42:36;
 function head(){document.body.dataset.cur=CUR;setDock();const lt={global:'Global',clients:'Clients',all:'Total'}[V.mode];return `
-  <div class="top"><div class="cur">${[['EUR','€'],['AED','AED'],['USD','$']].map(([c,l])=>`<button class="${CUR===c?'on':''}" data-act="cur" data-c="${c}">${l}</button>`).join('')}</div><div style="display:flex;gap:12px;align-items:center"><span id="syncdot" style="width:9px;height:9px;border-radius:50%;background:${syncOK()?'#34C759':GH&&ghState==='err'?'#FF3B30':'var(--ink3)'}" title="${syncOK()?'Synchronisé':'Local'}"></span><button class="icon-btn" data-act="settings" aria-label="Réglages">${ICON.gear}</button></div></div>
+  <div class="top"><div class="cur">${[['EUR','€'],['AED','AED'],['USD','$']].map(([c,l])=>`<button class="${CUR===c?'on':''}" data-act="cur" data-c="${c}">${l}</button>`).join('')}</div><div style="display:flex;gap:12px;align-items:center"><span id="syncdot" style="width:9px;height:9px;border-radius:50%;background:${syncOK()?'#34C759':GH&&ghState==='err'?'#FF3B30':'var(--ink3)'}" title="${syncOK()?'Synchronisé':'Local'}"></span><button class="icon-btn" data-act="hide" aria-label="${HIDE?'Afficher':'Masquer'} les montants">${HIDE?EYE_OFF:EYE}</button><button class="icon-btn" data-act="settings" aria-label="Réglages">${ICON.gear}</button></div></div>
   ${S.demo?`<div class="banner"><span>Données de démonstration</span><button data-act="cleardemo">Repartir de zéro</button></div>`:''}
   ${lt?`<div class="lt">${lt}</div>`:''}`}
 function clList(){const q=norm(V.q||'');
@@ -825,6 +848,7 @@ document.addEventListener('click',e=>{
     if(!amt||amt<=0){const f=document.querySelector('[data-pa="'+g+'"]');if(f)f.focus();return}
     S.tx.push({id:uid(),date:todayStr(),client:last.client,source:last.source,amount:amt,note:'',agg:0,g,nd:0,total:i.tot,due:'',ac:0});
     if(amt>=i.rem)S.tx.forEach(x=>{if((x.g||x.id)===g&&x.due)x.due=''});save();sheetClient(el.dataset.k);render();return}
+  if(a==='hide'){toggleHide();return}
   if(a==='pay'){sheetPay(el.dataset.g);return}
   if(a==='paysave'){paySave(el.dataset.g);return}
   if(a==='gpay'){sheetAdd();linkGroup(el.dataset.g);return}
