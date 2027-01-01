@@ -55,10 +55,12 @@ function xMatch(name){const w=words(name);return X.items.list.find(it=>{const n=
   const ok=new Set([...keys,...n,...X_FILL]);return w.every(x=>ok.has(x)||/^\d+$/.test(x))})}
 function xMonth(k){
   const spends=X.spends.list.filter(s=>s.date.startsWith(k)),real={},extra=[];
-  spends.forEach(s=>{const it=xMatch(s.name);it?real[it.id]=(real[it.id]||0)+s.amt:extra.push(s)});
-  const lines=(k>=X_START?X.items.list:[]).map(it=>{const plan=it.per==='y'?it.amt/12:it.amt,r=real[it.id]||0;let v=plan;
+  /* à partir de X_REAL, les budgets variables n'ont plus de ligne : chaque dépense envoyée s'affiche et compte telle quelle */
+  const off=it=>k>=X_REAL&&X_VAR[it.cat];
+  spends.forEach(s=>{const it=xMatch(s.name);it&&!off(it)?real[it.id]=(real[it.id]||0)+s.amt:extra.push(s)});
+  const lines=(k>=X_START?X.items.list.filter(it=>!off(it)):[]).map(it=>{const plan=it.per==='y'?it.amt/12:it.amt,r=real[it.id]||0;let v=plan;
     /* charge annuelle : déjà répartie sur 12 mois, un paiement saisi ne s'ajoute pas */
-    if(it.per!=='y'){if(!X_VAR[it.cat])v=r||plan;else if(k>=X_REAL)v=r;else if(r)v=k<xNowKey()?r:Math.max(plan,r)}
+    if(it.per!=='y'){if(!X_VAR[it.cat])v=r||plan;else if(r)v=k<xNowKey()?r:Math.max(plan,r)}
     return {it,plan,real:r,v}});
   if(k<X_START)extra.splice(0,extra.length,...spends);
   const out=lines.reduce((a,l)=>a+l.v,0)+extra.reduce((a,s)=>a+s.amt,0);
@@ -77,7 +79,7 @@ function renderExp(){
   else{const o=ms[0];
     const cats=Object.keys(X_CATS).map(c=>({c,l:o.lines.filter(l=>l.it.cat===c)})).filter(g=>g.l.length);
     detail=`<div class="card"><h2>Mes dépenses du mois</h2>${o.spends.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>row('',s.id,s.name,fdate(s),xm(s.amt,o.k))).join('')||'<div class="empty">Aucune dépense saisie pour ce mois.</div>'}</div>
-    <div class="card"><h2>Charges et budgets</h2>${cats.map(g=>`<div class="al" style="margin-left:0">${X_CATS[g.c]}</div>${g.l.map(l=>row('',l.it.id,l.it.name,X_VAR[l.it.cat]?(l.real?`Réel ${xm(l.real,o.k)} sur ${xm(l.plan,o.k)} prévus`:o.k>=X_REAL?`Budget ${xm(l.plan,o.k)}`:'Budget prévu'):l.it.per==='y'?xm(l.it.amt,o.k)+' par an':'Chaque mois',xm(l.v,o.k))).join('')}`).join('')||`<div class="empty">${o.k<X_START?'Les charges fixes sont comptées à partir de janvier 2026.':GH?'Aucune charge fixe.':'Active la synchronisation dans les réglages pour récupérer tes charges.'}</div>`}</div>`}
+    <div class="card"><h2>Charges et budgets</h2>${cats.map(g=>`<div class="al" style="margin-left:0">${X_CATS[g.c]}</div>${g.l.map(l=>row('',l.it.id,l.it.name,X_VAR[l.it.cat]?(l.real?`Réel ${xm(l.real,o.k)} sur ${xm(l.plan,o.k)} prévus`:'Budget prévu'):l.it.per==='y'?xm(l.it.amt,o.k)+' par an':'Chaque mois',xm(l.v,o.k))).join('')}`).join('')||`<div class="empty">${o.k<X_START?'Les charges fixes sont comptées à partir de janvier 2026.':GH?'Aucune charge fixe.':'Active la synchronisation dans les réglages pour récupérer tes charges.'}</div>`}</div>`}
   document.getElementById('app').innerHTML=head()+`
   <div class="nav"><b>${year?'Année '+y:MONTHS[m]+' '+y}</b><span class="nb"><button data-act="x-prev" aria-label="Précédent">${ICON.l}</button><button data-act="x-next" aria-label="Suivant" ${canNext?'':'disabled'}>${ICON.r}</button></span></div>
   <div class="seg" style="margin:10px 0 8px;grid-template-columns:1fr 1fr"><button class="${year?'':'on'}" data-act="x-view" data-v="month">Mois</button><button class="${year?'on':''}" data-act="x-view" data-v="year">Année</button></div>
