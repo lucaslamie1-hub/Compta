@@ -7,7 +7,7 @@ const X_ALIAS={taxi:['taxi','uber','careem'],coiffeur:['coiffeur','coiffure'],on
   wi:['wifi','wi','internet'],climatisation:['climatisation','clim','ac'],telephone:['telephone','tel','5g','etisalat'],assurance:['assurance','maladie','mutuelle'],
   loyer:['loyer','rent'],dewa:['dewa']};
 const xClean={
-  items:x=>x&&x.name&&x.amt>0?{id:String(x.id),name:String(x.name),amt:+x.amt,per:x.per==='y'?'y':'m',cat:X_CATS[x.cat]?x.cat:'other',u:+x.u||0}:null,
+  items:x=>x&&x.name&&x.amt>0?{id:String(x.id),name:String(x.name),amt:+x.amt,per:x.per==='y'?'y':'m',cat:X_CATS[x.cat]?x.cat:'other',u:+x.u||0,...(/^\d{4}-\d{2}$/.test(x.from)?{from:x.from}:{})}:null,
   spends:x=>x&&x.name&&x.amt>0&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)?{id:String(x.id),name:String(x.name),amt:+x.amt,date:x.date,u:+x.u||0}:null};
 const X_FILE={items:'expenses.json',spends:'spends.json'};
 const X={},xState={err:false,busy:false,again:false};
@@ -56,7 +56,7 @@ function xMatch(name){const w=words(name);return X.items.list.find(it=>{const n=
 function xMonth(k){
   const spends=X.spends.list.filter(s=>s.date.startsWith(k)),real={},extra=[];
   /* à partir de X_REAL, les budgets variables n'ont plus de ligne : chaque dépense envoyée s'affiche et compte telle quelle */
-  const off=it=>k>=X_REAL&&X_VAR[it.cat];
+  const off=it=>(it.from&&k<it.from)||(k>=X_REAL&&X_VAR[it.cat]); /* from : premier mois d'une charge ajoutée après coup */
   spends.forEach(s=>{const it=xMatch(s.name);it&&!off(it)?real[it.id]=(real[it.id]||0)+s.amt:extra.push(s)});
   const lines=(k>=X_START?X.items.list.filter(it=>!off(it)):[]).map(it=>{const plan=it.per==='y'?it.amt/12:it.amt,r=real[it.id]||0;let v=plan;
     /* charge annuelle : déjà répartie sur 12 mois, un paiement saisi ne s'ajoute pas */
